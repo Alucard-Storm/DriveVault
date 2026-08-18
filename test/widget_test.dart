@@ -1,30 +1,42 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
+import 'package:drivevault/app.dart';
+import 'package:drivevault/services/database/app_database.dart';
+import 'package:drivevault/shared/providers/database_provider.dart';
+import 'package:drivevault/shared/providers/gps_provider.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:drivevault/main.dart';
+import 'features/tracking/fake_gps_service.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('AppShell renders all 4 destinations with Dashboard first',
+      (tester) async {
+    final db = AppDatabase.forTesting();
+    addTearDown(db.close);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          gpsServiceProvider.overrideWithValue(FakeGpsService()),
+        ],
+        child: const DriveVaultApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    expect(find.text('DriveVault'), findsOneWidget);
+    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('Drive'), findsOneWidget);
+    expect(find.text('History'), findsOneWidget);
+    expect(find.text('Vehicle'), findsOneWidget);
+    expect(find.text('Start Trip'), findsOneWidget);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // Dispose the widget tree (and with it, Drift's stream subscriptions)
+    // ourselves and advance the fake clock, so their zero-duration cleanup
+    // timers actually fire before the test framework's end-of-test
+    // pending-timer check (a zero-elapse pump() does not flush them).
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
   });
 }

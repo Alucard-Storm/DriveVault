@@ -1,0 +1,58 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+
+import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/tracking/presentation/tracking_screen.dart';
+import '../../features/trips/presentation/trip_history_screen.dart';
+import '../../features/vehicles/presentation/vehicle_screen.dart';
+
+final selectedTabIndexProvider = StateProvider<int>((ref) => 0);
+
+class AppShell extends ConsumerWidget {
+  const AppShell({super.key});
+
+  static const _screens = [
+    DashboardScreen(),
+    TrackingScreen(),
+    TripHistoryScreen(),
+    VehicleScreen(),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final index = ref.watch(selectedTabIndexProvider);
+
+    return Scaffold(
+      body: SafeArea(
+        child: IndexedStack(index: index, children: _screens),
+      ),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: index,
+        onTap: (i) => ref.read(selectedTabIndexProvider.notifier).state = i,
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.dashboard_outlined),
+            activeIcon: Icon(Icons.dashboard),
+            label: 'Dashboard',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.navigation_outlined),
+            activeIcon: Icon(Icons.navigation),
+            label: 'Drive',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.history_outlined),
+            activeIcon: Icon(Icons.history),
+            label: 'History',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.directions_car_outlined),
+            activeIcon: Icon(Icons.directions_car),
+            label: 'Vehicle',
+          ),
+        ],
+      ),
+    );
+  }
+}
