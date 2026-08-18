@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'features/tracking/fake_gps_service.dart';
 
 void main() {
-  testWidgets('AppShell renders all 4 destinations with Dashboard first',
+  testWidgets('AppShell renders all 5 destinations with Dashboard first',
       (tester) async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);
@@ -29,6 +29,7 @@ void main() {
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Drive'), findsOneWidget);
     expect(find.text('History'), findsOneWidget);
+    expect(find.text('Stats'), findsOneWidget);
     expect(find.text('Vehicle'), findsOneWidget);
     expect(find.text('Start Trip'), findsOneWidget);
 

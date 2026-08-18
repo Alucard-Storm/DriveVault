@@ -706,16 +706,16 @@ drivevault/
 
 ### Phase 2: Analytics
 
-* [ ] Daily statistics
-* [ ] Monthly statistics
-* [ ] Yearly statistics
-* [ ] Lifetime statistics
-* [ ] Speed graphs
-* [ ] Distance graphs
-* [ ] Driving time analysis
-* [ ] Personal records
-* [ ] Route visualization
-* [ ] Elevation profile
+* [x] Daily statistics
+* [x] Monthly statistics
+* [x] Yearly statistics
+* [x] Lifetime statistics
+* [x] Speed graphs
+* [x] Distance graphs
+* [x] Driving time analysis
+* [x] Personal records
+* [x] Route visualization
+* [x] Elevation profile
 
 ### Phase 3: Privacy and Data
 

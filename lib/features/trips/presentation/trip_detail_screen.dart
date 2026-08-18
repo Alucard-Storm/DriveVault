@@ -1,10 +1,18 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:maplibre_gl/maplibre_gl.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../services/analytics/trip_series.dart';
+import '../../../services/database/app_database.dart';
+import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/stat_tile.dart';
 import '../application/trip_history_providers.dart';
+
+const _openFreeMapLibertyStyle = 'https://tiles.openfreemap.org/styles/liberty';
 
 class TripDetailScreen extends ConsumerWidget {
   const TripDetailScreen({super.key, required this.tripId});
@@ -30,6 +38,8 @@ class TripDetailScreen extends ConsumerWidget {
                 style:
                     const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               ),
+              const SizedBox(height: 24),
+              _TripPointsSection(tripId: tripId),
               const SizedBox(height: 24),
               GridView.count(
                 crossAxisCount: 2,
@@ -62,6 +72,184 @@ class TripDetailScreen extends ConsumerWidget {
         },
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Could not load trip: $e')),
+      ),
+    );
+  }
+}
+
+/// Route map, speed graph, and elevation profile — all derived from this
+/// trip's stored GPS points, so they're grouped behind one provider watch.
+class _TripPointsSection extends ConsumerWidget {
+  const _TripPointsSection({required this.tripId});
+
+  final String tripId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final points = ref.watch(tripPointsProvider(tripId));
+
+    return points.when(
+      data: (tripPoints) {
+        if (tripPoints.length < 2) {
+          // Nothing meaningful to draw for an aborted/very-short recording.
+          return const SizedBox.shrink();
+        }
+        final speeds = speedSeries(tripPoints);
+        final elevations = elevationSeries(tripPoints);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SectionHeader('Route'),
+            SizedBox(
+              height: 240,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: _RouteMap(points: tripPoints),
+              ),
+            ),
+            if (speeds.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              const SectionHeader('Speed'),
+              SizedBox(height: 160, child: _SpeedChart(samples: speeds)),
+            ],
+            if (elevations.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              const SectionHeader('Elevation'),
+              SizedBox(
+                  height: 160, child: _ElevationChart(samples: elevations)),
+            ],
+          ],
+        );
+      },
+      loading: () => const SizedBox(
+        height: 240,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      // Route/graphs are a bonus on top of the stat grid below — a failure
+      // here shouldn't block the rest of the trip detail screen.
+      error: (e, _) => const SizedBox.shrink(),
+    );
+  }
+}
+
+class _RouteMap extends StatefulWidget {
+  const _RouteMap({required this.points});
+
+  final List<TripPoint> points;
+
+  @override
+  State<_RouteMap> createState() => _RouteMapState();
+}
+
+class _RouteMapState extends State<_RouteMap> {
+  MapLibreMapController? _controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final route = routeCoordinates(widget.points);
+    return MapLibreMap(
+      styleString: _openFreeMapLibertyStyle,
+      initialCameraPosition: CameraPosition(target: route.first, zoom: 12),
+      onMapCreated: (controller) => _controller = controller,
+      onStyleLoadedCallback: () async {
+        final controller = _controller;
+        if (controller == null) return;
+        await controller.addLine(LineOptions(
+          geometry: route,
+          lineColor: '#3DD9C7', // AppColors.accent
+          lineWidth: 3.0,
+          lineOpacity: 0.9,
+        ));
+        await controller.addCircle(CircleOptions(
+          geometry: route.first,
+          circleColor: '#3DD9C7', // AppColors.accent
+          circleRadius: 6,
+        ));
+        await controller.addCircle(CircleOptions(
+          geometry: route.last,
+          circleColor: '#E0524A', // AppColors.stop
+          circleRadius: 6,
+        ));
+        await controller.animateCamera(CameraUpdate.newLatLngBounds(
+          boundsFor(route),
+          left: 32,
+          top: 32,
+          right: 32,
+          bottom: 32,
+        ));
+      },
+    );
+  }
+}
+
+class _SpeedChart extends StatelessWidget {
+  const _SpeedChart({required this.samples});
+
+  final List<SpeedSample> samples;
+
+  @override
+  Widget build(BuildContext context) {
+    return LineChart(
+      LineChartData(
+        gridData: const FlGridData(show: false),
+        borderData: FlBorderData(show: false),
+        titlesData: const FlTitlesData(
+          leftTitles: AxisTitles(),
+          topTitles: AxisTitles(),
+          rightTitles: AxisTitles(),
+          bottomTitles: AxisTitles(),
+        ),
+        lineBarsData: [
+          LineChartBarData(
+            spots: [
+              for (final s in samples)
+                FlSpot(s.distanceIntoTripM / 1000, s.speedMps * 3.6),
+            ],
+            color: AppColors.chartSeries[0],
+            barWidth: 2,
+            isCurved: false,
+            dotData: const FlDotData(show: false),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ElevationChart extends StatelessWidget {
+  const _ElevationChart({required this.samples});
+
+  final List<ElevationSample> samples;
+
+  @override
+  Widget build(BuildContext context) {
+    return LineChart(
+      LineChartData(
+        gridData: const FlGridData(show: false),
+        borderData: FlBorderData(show: false),
+        titlesData: const FlTitlesData(
+          leftTitles: AxisTitles(),
+          topTitles: AxisTitles(),
+          rightTitles: AxisTitles(),
+          bottomTitles: AxisTitles(),
+        ),
+        lineBarsData: [
+          LineChartBarData(
+            spots: [
+              for (final s in samples)
+                FlSpot(s.distanceIntoTripM / 1000, s.altitudeM),
+            ],
+            color: AppColors.chartSeries[0],
+            barWidth: 2,
+            isCurved: false,
+            dotData: const FlDotData(show: false),
+            belowBarData: BarAreaData(
+              show: true,
+              color: AppColors.chartElevationFill,
+            ),
+          ),
+        ],
       ),
     );
   }

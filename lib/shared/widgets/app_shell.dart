@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import '../../features/analytics/presentation/stats_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/tracking/presentation/tracking_screen.dart';
 import '../../features/trips/presentation/trip_history_screen.dart';
@@ -16,6 +17,7 @@ class AppShell extends ConsumerWidget {
     DashboardScreen(),
     TrackingScreen(),
     TripHistoryScreen(),
+    StatsScreen(),
     VehicleScreen(),
   ];
 
@@ -45,6 +47,11 @@ class AppShell extends ConsumerWidget {
             icon: Icon(Icons.history_outlined),
             activeIcon: Icon(Icons.history),
             label: 'History',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.bar_chart_outlined),
+            activeIcon: Icon(Icons.bar_chart),
+            label: 'Stats',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.directions_car_outlined),

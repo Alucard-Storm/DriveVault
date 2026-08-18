@@ -137,4 +137,26 @@ class TripDao extends DatabaseAccessor<AppDatabase> with _$TripDaoMixin {
       tripCount: row.read(trips.id.count()) ?? 0,
     );
   }
+
+  /// All trips (optionally for one vehicle), for client-side grouping and
+  /// personal-records computation in [AnalyticsEngine] — trip counts for a
+  /// personal driving journal are small enough that this is simpler and far
+  /// more testable than nested SQL GROUP BY aggregates.
+  Future<List<Trip>> getAllTrips({String? vehicleId}) {
+    final query = select(trips)
+      ..orderBy([(t) => OrderingTerm.asc(t.startedAt)]);
+    if (vehicleId != null) {
+      query.where((t) => t.vehicleId.equals(vehicleId));
+    }
+    return query.get();
+  }
+
+  /// Ordered GPS samples for one trip — feeds the route polyline, speed
+  /// graph, and elevation profile on the trip detail screen.
+  Future<List<TripPoint>> getTripPoints(String tripId) {
+    return (select(tripPoints)
+          ..where((p) => p.tripId.equals(tripId))
+          ..orderBy([(p) => OrderingTerm.asc(p.timestamp)]))
+        .get();
+  }
 }

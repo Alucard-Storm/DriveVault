@@ -52,6 +52,11 @@ dependencies:
   uuid: ^4.5.1
   intl: ^0.20.2
 
+  # Analytics charts
+  fl_chart: ^1.2.0
+  # Route/elevation map rendering (OpenFreeMap tiles, no API key)
+  maplibre_gl: ^0.26.2
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

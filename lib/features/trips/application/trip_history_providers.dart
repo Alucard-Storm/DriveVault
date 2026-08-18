@@ -10,3 +10,8 @@ final tripHistoryProvider = StreamProvider<List<Trip>>((ref) {
 final tripByIdProvider = FutureProvider.family<Trip?, String>((ref, id) {
   return ref.watch(tripDaoProvider).getTripById(id);
 });
+
+final tripPointsProvider =
+    FutureProvider.family<List<TripPoint>, String>((ref, tripId) {
+  return ref.watch(tripDaoProvider).getTripPoints(tripId);
+});
