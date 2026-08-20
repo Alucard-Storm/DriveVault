@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../services/database/app_database.dart';
+import '../../services/database/daos/privacy_zone_dao.dart';
 import '../../services/database/daos/trip_dao.dart';
 import '../../services/database/daos/vehicle_dao.dart';
 
@@ -17,4 +18,8 @@ final vehicleDaoProvider = Provider<VehicleDao>(
 
 final tripDaoProvider = Provider<TripDao>(
   (ref) => ref.watch(databaseProvider).tripDao,
+);
+
+final privacyZoneDaoProvider = Provider<PrivacyZoneDao>(
+  (ref) => ref.watch(databaseProvider).privacyZoneDao,
 );

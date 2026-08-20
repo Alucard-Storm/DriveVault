@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/stat_tile.dart';
+import '../../settings/presentation/settings_screen.dart';
 import '../application/vehicle_providers.dart';
 
 class VehicleScreen extends ConsumerWidget {
@@ -17,7 +18,18 @@ class VehicleScreen extends ConsumerWidget {
 
     return CustomScrollView(
       slivers: [
-        const SliverAppBar(title: Text('My Vehicles'), floating: true),
+        SliverAppBar(
+          title: const Text('My Vehicles'),
+          floating: true,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+              ),
+            ),
+          ],
+        ),
         SliverPadding(
           padding: const EdgeInsets.all(16),
           sliver: SliverList(

@@ -4,15 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
+import '../../../core/constants/map_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../services/analytics/trip_series.dart';
 import '../../../services/database/app_database.dart';
+import '../../../services/export/trip_export_service.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/stat_tile.dart';
 import '../application/trip_history_providers.dart';
-
-const _openFreeMapLibertyStyle = 'https://tiles.openfreemap.org/styles/liberty';
 
 class TripDetailScreen extends ConsumerWidget {
   const TripDetailScreen({super.key, required this.tripId});
@@ -24,7 +24,16 @@ class TripDetailScreen extends ConsumerWidget {
     final trip = ref.watch(tripByIdProvider(tripId));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Trip Details')),
+      appBar: AppBar(
+        title: const Text('Trip Details'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.ios_share),
+            tooltip: 'Export',
+            onPressed: () => _showExportSheet(context, ref, tripId),
+          ),
+        ],
+      ),
       body: trip.when(
         data: (t) {
           if (t == null) {
@@ -77,6 +86,44 @@ class TripDetailScreen extends ConsumerWidget {
   }
 }
 
+Future<void> _showExportSheet(
+  BuildContext context,
+  WidgetRef ref,
+  String tripId,
+) async {
+  final format = await showModalBottomSheet<ExportFormat>(
+    context: context,
+    builder: (context) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.route_outlined),
+            title: const Text('Export as GPX'),
+            onTap: () => Navigator.of(context).pop(ExportFormat.gpx),
+          ),
+          ListTile(
+            leading: const Icon(Icons.data_object),
+            title: const Text('Export as JSON'),
+            onTap: () => Navigator.of(context).pop(ExportFormat.json),
+          ),
+          ListTile(
+            leading: const Icon(Icons.table_chart_outlined),
+            title: const Text('Export as CSV'),
+            onTap: () => Navigator.of(context).pop(ExportFormat.csv),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (format == null) return;
+
+  final trip = await ref.read(tripByIdProvider(tripId).future);
+  if (trip == null) return;
+  final points = await ref.read(redactedTripPointsProvider(tripId).future);
+  await exportAndShare(trip, points, format);
+}
+
 /// Route map, speed graph, and elevation profile — all derived from this
 /// trip's stored GPS points, so they're grouped behind one provider watch.
 class _TripPointsSection extends ConsumerWidget {
@@ -86,10 +133,13 @@ class _TripPointsSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final points = ref.watch(tripPointsProvider(tripId));
+    final points = ref.watch(redactedTripPointsProvider(tripId));
 
     return points.when(
       data: (tripPoints) {
+        // Length check runs on the already-redacted list, so a trip fully
+        // inside a privacy zone correctly shows nothing rather than
+        // reaching boundsFor([])/route.first on an empty list.
         if (tripPoints.length < 2) {
           // Nothing meaningful to draw for an aborted/very-short recording.
           return const SizedBox.shrink();
@@ -149,7 +199,7 @@ class _RouteMapState extends State<_RouteMap> {
   Widget build(BuildContext context) {
     final route = routeCoordinates(widget.points);
     return MapLibreMap(
-      styleString: _openFreeMapLibertyStyle,
+      styleString: openFreeMapLibertyStyle,
       initialCameraPosition: CameraPosition(target: route.first, zoom: 12),
       onMapCreated: (controller) => _controller = controller,
       onStyleLoadedCallback: () async {

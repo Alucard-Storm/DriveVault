@@ -57,6 +57,9 @@ dependencies:
   # Route/elevation map rendering (OpenFreeMap tiles, no API key)
   maplibre_gl: ^0.26.2
 
+  # Export delivery (OS share sheet)
+  share_plus: ^13.3.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -74,6 +77,10 @@ dev_dependencies:
 
   # Mocking for tests
   mocktail: ^1.0.5
+
+  # Parses generated GPX back in tests to assert structure. Not used in
+  # production code — GPX generation is hand-built via StringBuffer.
+  xml: ^6.6.1
 
 # SQLite3MultipleCiphers build hook: gives sqlite3 SQLCipher-compatible
 # encryption support without depending on the now-EOL sqlcipher_flutter_libs.

@@ -719,13 +719,13 @@ drivevault/
 
 ### Phase 3: Privacy and Data
 
-* [ ] Privacy zones
-* [ ] GPX export
-* [ ] JSON export
-* [ ] CSV export
-* [ ] Complete data deletion
+* [x] Privacy zones
+* [x] GPX export
+* [x] JSON export
+* [x] CSV export
+* [x] Complete data deletion
 * [ ] Google Maps Timeline import
-* [ ] Local-only mode
+* [x] Local-only mode
 
 ### Phase 4: Cloud
 

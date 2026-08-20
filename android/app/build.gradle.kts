@@ -6,7 +6,10 @@ plugins {
 
 android {
     namespace = "com.example.drivevault"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_secure_storage requires compiling against API 37+; Flutter's
+    // own bundled default (flutter.compileSdkVersion) is currently lower,
+    // so it's pinned explicitly here rather than left to that default.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
