@@ -9,7 +9,7 @@ import 'vehicle_providers.dart';
 /// via the DAO's watch stream, matching the "StreamProvider so writes
 /// self-heal" convention established for Phase 5's new providers.
 final currentOdometerProvider = StreamProvider<double?>((ref) async* {
-  final vehicle = await ref.watch(primaryVehicleProvider.future);
+  final vehicle = await ref.watch(activeVehicleProvider.future);
   if (vehicle == null) {
     yield null;
     return;

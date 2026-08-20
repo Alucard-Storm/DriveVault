@@ -6,7 +6,7 @@ import 'vehicle_providers.dart';
 
 final maintenanceRecordsProvider =
     StreamProvider<List<MaintenanceRecord>>((ref) async* {
-  final vehicle = await ref.watch(primaryVehicleProvider.future);
+  final vehicle = await ref.watch(activeVehicleProvider.future);
   if (vehicle == null) {
     yield const [];
     return;
@@ -16,7 +16,7 @@ final maintenanceRecordsProvider =
 
 final serviceRemindersProvider =
     StreamProvider<List<ServiceReminder>>((ref) async* {
-  final vehicle = await ref.watch(primaryVehicleProvider.future);
+  final vehicle = await ref.watch(activeVehicleProvider.future);
   if (vehicle == null) {
     yield const [];
     return;

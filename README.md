@@ -749,10 +749,10 @@ drivevault/
 ### Phase 6: Intelligent Features
 
 * [ ] Automatic trip detection
-* [ ] Automatic vehicle detection
-* [ ] Driving pattern analysis
-* [ ] Trip summaries
-* [ ] Route insights
+* [x] Automatic vehicle detection
+* [x] Driving pattern analysis
+* [x] Trip summaries
+* [x] Route insights
 * [ ] AI-assisted journey descriptions
 
 ---

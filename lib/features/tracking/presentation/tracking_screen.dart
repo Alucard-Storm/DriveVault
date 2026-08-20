@@ -30,7 +30,7 @@ class _IdleView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final vehicle = ref.watch(primaryVehicleProvider);
+    final vehicle = ref.watch(activeVehicleProvider);
 
     return Padding(
       padding: const EdgeInsets.all(24),

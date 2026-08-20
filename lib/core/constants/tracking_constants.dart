@@ -26,3 +26,19 @@ const double kMinMeaningfulMoveM = 2.0;
 /// recording stream actually switches tiers, to avoid thrashing when speed
 /// hovers near a boundary.
 const int kTierChangeDebounceSamples = 3;
+
+/// How long sustained movement must last before `TripDetectionEngine`
+/// treats it as a real trip start, not a false start (e.g. picking the
+/// phone up while parked).
+const Duration kTripStartMinDuration = Duration(seconds: 45);
+
+/// How long a stop must last before `TripDetectionEngine` ends a trip —
+/// long enough that an ordinary traffic light or stop sign doesn't
+/// fragment one drive into several trips.
+const Duration kTripEndMinDuration = Duration(minutes: 4);
+
+/// Straight-line displacement required from where sustained movement began
+/// before `TripDetectionEngine` confirms a trip start. Guards against
+/// parked-GPS drift sustaining a nonzero implied speed with no real
+/// movement.
+const double kTripStartMinDisplacementM = 100.0;

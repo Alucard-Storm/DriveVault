@@ -16,11 +16,6 @@ class VehicleDao extends DatabaseAccessor<AppDatabase> with _$VehicleDaoMixin {
   Future<Vehicle?> getVehicleById(String id) =>
       (select(vehicles)..where((v) => v.id.equals(id))).getSingleOrNull();
 
-  /// The single vehicle profile for Phase 1 (first row created).
-  Future<Vehicle?> getPrimaryVehicle() =>
-      (select(vehicles)..orderBy([(v) => OrderingTerm.asc(v.createdAt)]))
-          .getSingleOrNull();
-
   Future<int> insertVehicle(VehiclesCompanion vehicle) =>
       into(vehicles).insert(vehicle);
 }

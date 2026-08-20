@@ -9,7 +9,10 @@ import '../../../core/utils/formatters.dart';
 import '../../../services/analytics/analytics_engine.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/stat_tile.dart';
+import '../../vehicles/application/vehicle_providers.dart';
 import '../application/analytics_providers.dart';
+import 'driving_patterns_screen.dart';
+import 'route_insights_screen.dart';
 
 class StatsScreen extends ConsumerWidget {
   const StatsScreen({super.key});
@@ -17,10 +20,19 @@ class StatsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final period = ref.watch(statsPeriodProvider);
+    // These stats are scoped to the active vehicle (allTripsProvider filters
+    // by it) — name the vehicle in the title so switching doesn't silently
+    // change what "Stats" means without the user noticing.
+    final activeVehicleName = ref.watch(activeVehicleProvider).value?.name;
 
     return CustomScrollView(
       slivers: [
-        const SliverAppBar(title: Text('Stats'), floating: true),
+        SliverAppBar(
+          title: Text(
+            activeVehicleName == null ? 'Stats' : 'Stats · $activeVehicleName',
+          ),
+          floating: true,
+        ),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -224,6 +236,30 @@ class _LifetimeStatsView extends ConsumerWidget {
           ]),
           loading: () => const _Loading(),
           error: (e, _) => _Error('$e'),
+        ),
+        const SizedBox(height: 24),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.route_outlined, color: AppColors.accent),
+            title: const Text('Frequent Routes'),
+            subtitle: const Text('Routes you drive again and again'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const RouteInsightsScreen()),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.insights_outlined, color: AppColors.accent),
+            title: const Text('Driving Patterns'),
+            subtitle: const Text('When and how far you typically drive'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const DrivingPatternsScreen()),
+            ),
+          ),
         ),
       ],
     );

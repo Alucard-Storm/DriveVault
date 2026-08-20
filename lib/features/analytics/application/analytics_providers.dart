@@ -13,7 +13,7 @@ final statsPeriodProvider = StateProvider<StatsPeriod>((ref) => StatsPeriod.day)
 /// All completed trips for the primary vehicle. A plain (non-reactive-watch)
 /// FutureProvider, matching the existing `dashboardSummaryProvider` pattern.
 final allTripsProvider = FutureProvider<List<Trip>>((ref) async {
-  final vehicle = await ref.watch(primaryVehicleProvider.future);
+  final vehicle = await ref.watch(activeVehicleProvider.future);
   final trips = await ref
       .watch(tripDaoProvider)
       .getAllTrips(vehicleId: vehicle?.id);

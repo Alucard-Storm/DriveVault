@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'daos/app_settings_dao.dart';
 import 'daos/fuel_log_dao.dart';
 import 'daos/maintenance_dao.dart';
 import 'daos/odometer_dao.dart';
@@ -37,7 +38,15 @@ part 'app_database.g.dart';
     ServiceReminders,
     MaintenanceRecords,
   ],
-  daos: [VehicleDao, TripDao, PrivacyZoneDao, OdometerDao, FuelLogDao, MaintenanceDao],
+  daos: [
+    VehicleDao,
+    TripDao,
+    PrivacyZoneDao,
+    OdometerDao,
+    FuelLogDao,
+    MaintenanceDao,
+    AppSettingsDao,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
@@ -70,6 +79,11 @@ class AppDatabase extends _$AppDatabase {
   /// `Trips.vehicleId` is a required FK and nothing else falls back
   /// gracefully to zero vehicles. Child-first delete order even though FK
   /// enforcement isn't currently on — cheap future-proofing.
+  ///
+  /// Also clears app_settings (e.g. `active_vehicle_id`, `storage_mode`) —
+  /// otherwise a stale setting could point at a vehicle/value that no
+  /// longer exists post-deletion. `storageModeProvider` re-seeds its key
+  /// lazily on next read, so clearing it here is safe.
   Future<void> deleteAllData() {
     return transaction(() async {
       await delete(fuelLogs).go();
@@ -79,6 +93,7 @@ class AppDatabase extends _$AppDatabase {
       await delete(tripPoints).go();
       await delete(trips).go();
       await delete(privacyZones).go();
+      await delete(appSettings).go();
       await delete(vehicles).go();
       await seedDefaultVehicleIfNeeded(this);
     });

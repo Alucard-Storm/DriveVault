@@ -179,7 +179,7 @@ class _AddMaintenanceSheetState extends ConsumerState<_AddMaintenanceSheet> {
     final description = _descriptionController.text.trim();
     if (description.isEmpty) return;
 
-    final vehicle = await ref.read(primaryVehicleProvider.future);
+    final vehicle = await ref.read(activeVehicleProvider.future);
     if (vehicle == null) return;
 
     if (_isReminder) {

@@ -121,7 +121,7 @@ class _AddFuelLogSheetState extends ConsumerState<_AddFuelLogSheet> {
     if (volumeL == null || odometerKm == null) return;
     final costTotal = double.tryParse(_costController.text);
 
-    final vehicle = await ref.read(primaryVehicleProvider.future);
+    final vehicle = await ref.read(activeVehicleProvider.future);
     if (vehicle == null) return;
 
     await ref.read(fuelLogDaoProvider).insertLog(FuelLogsCompanion.insert(

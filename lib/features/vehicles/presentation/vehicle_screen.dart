@@ -11,15 +11,18 @@ import '../../../shared/widgets/stat_tile.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../application/odometer_providers.dart';
 import '../application/vehicle_providers.dart';
+import 'add_vehicle_screen.dart';
 import 'fuel_log_screen.dart';
 import 'maintenance_screen.dart';
+import 'vehicle_switcher_sheet.dart';
 
 class VehicleScreen extends ConsumerWidget {
   const VehicleScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final vehicle = ref.watch(primaryVehicleProvider);
+    final vehicle = ref.watch(activeVehicleProvider);
+    final vehicleCount = ref.watch(vehicleListProvider).value?.length ?? 1;
     final summary = ref.watch(vehicleLifetimeSummaryProvider);
     final odometer = ref.watch(currentOdometerProvider);
 
@@ -29,6 +32,13 @@ class VehicleScreen extends ConsumerWidget {
           title: const Text('My Vehicles'),
           floating: true,
           actions: [
+            IconButton(
+              icon: const Icon(Icons.add),
+              tooltip: 'Add Vehicle',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AddVehicleScreen()),
+              ),
+            ),
             IconButton(
               icon: const Icon(Icons.settings_outlined),
               onPressed: () => Navigator.of(context).push(
@@ -41,6 +51,26 @@ class VehicleScreen extends ConsumerWidget {
           padding: const EdgeInsets.all(16),
           sliver: SliverList(
             delegate: SliverChildListDelegate([
+              if (vehicleCount > 1) ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('$vehicleCount vehicles',
+                        style:
+                            const TextStyle(color: AppColors.onSurfaceMuted)),
+                    TextButton.icon(
+                      onPressed: () => showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) => const VehicleSwitcherSheet(),
+                      ),
+                      icon: const Icon(Icons.swap_horiz),
+                      label: const Text('Switch'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+              ],
               vehicle.when(
                 data: (v) {
                   if (v == null) {

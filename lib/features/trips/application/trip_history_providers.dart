@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../services/database/app_database.dart';
 import '../../../services/privacy/privacy_zone_engine.dart';
+import '../../../services/trips/trip_summary_engine.dart';
 import '../../../shared/providers/database_provider.dart';
+import '../../analytics/application/analytics_providers.dart';
 
 final tripHistoryProvider = StreamProvider<List<Trip>>((ref) {
   return ref.watch(tripDaoProvider).watchAllTrips();
@@ -31,4 +33,17 @@ final redactedTripPointsProvider =
   final points = await ref.watch(tripPointsProvider(tripId).future);
   final zones = await ref.watch(privacyZonesProvider.future);
   return redactedTripPoints(points, zones);
+});
+
+/// A templated, human-readable narrative for one trip — the pure-Dart
+/// substitute for Phase 6's deferred "AI-assisted journey descriptions".
+/// Null if the trip doesn't exist. `contextStats` comes from the active
+/// vehicle's lifetime stats, so the "longer/shorter than typical" line is
+/// scoped the same way the rest of the app's stats already are.
+final tripNarrativeProvider =
+    FutureProvider.family<TripNarrative?, String>((ref, tripId) async {
+  final trip = await ref.watch(tripByIdProvider(tripId).future);
+  if (trip == null) return null;
+  final lifetimeStats = await ref.watch(lifetimeStatsProvider.future);
+  return TripSummaryEngine.summarize(trip, contextStats: lifetimeStats);
 });

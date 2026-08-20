@@ -7,7 +7,7 @@ import 'vehicle_providers.dart';
 /// Newest first, for display. Economy calculations reverse this to
 /// ascending order before calling into fuel_engine.dart.
 final fuelLogsProvider = StreamProvider<List<FuelLog>>((ref) async* {
-  final vehicle = await ref.watch(primaryVehicleProvider.future);
+  final vehicle = await ref.watch(activeVehicleProvider.future);
   if (vehicle == null) {
     yield const [];
     return;

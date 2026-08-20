@@ -4657,6 +4657,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final MaintenanceDao maintenanceDao = MaintenanceDao(
     this as AppDatabase,
   );
+  late final AppSettingsDao appSettingsDao = AppSettingsDao(
+    this as AppDatabase,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../services/database/app_database.dart';
+import '../../services/database/daos/app_settings_dao.dart';
 import '../../services/database/daos/fuel_log_dao.dart';
 import '../../services/database/daos/maintenance_dao.dart';
 import '../../services/database/daos/odometer_dao.dart';
@@ -37,4 +38,8 @@ final fuelLogDaoProvider = Provider<FuelLogDao>(
 
 final maintenanceDaoProvider = Provider<MaintenanceDao>(
   (ref) => ref.watch(databaseProvider).maintenanceDao,
+);
+
+final appSettingsDaoProvider = Provider<AppSettingsDao>(
+  (ref) => ref.watch(databaseProvider).appSettingsDao,
 );

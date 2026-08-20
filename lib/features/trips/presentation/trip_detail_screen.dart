@@ -47,6 +47,8 @@ class TripDetailScreen extends ConsumerWidget {
                 style:
                     const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               ),
+              const SizedBox(height: 8),
+              _NarrativeSection(tripId: tripId),
               const SizedBox(height: 24),
               _TripPointsSection(tripId: tripId),
               const SizedBox(height: 24),
@@ -122,6 +124,46 @@ Future<void> _showExportSheet(
   if (trip == null) return;
   final points = await ref.read(redactedTripPointsProvider(tripId).future);
   await exportAndShare(trip, points, format);
+}
+
+/// A short templated description of the trip, above the numeric stat grid
+/// — narrative before numbers, matching a driving journal's framing rather
+/// than a raw data dump.
+class _NarrativeSection extends ConsumerWidget {
+  const _NarrativeSection({required this.tripId});
+
+  final String tripId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final narrative = ref.watch(tripNarrativeProvider(tripId));
+
+    return narrative.when(
+      data: (n) {
+        if (n == null) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              n.headline,
+              style: const TextStyle(
+                  fontSize: 15, color: AppColors.onSurfaceMuted),
+            ),
+            for (final detail in n.details)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(detail,
+                    style: const TextStyle(color: AppColors.onSurfaceMuted)),
+              ),
+          ],
+        );
+      },
+      // Purely supplementary — a failure here shouldn't block the rest of
+      // the trip detail screen.
+      loading: () => const SizedBox.shrink(),
+      error: (e, _) => const SizedBox.shrink(),
+    );
+  }
 }
 
 /// Route map, speed graph, and elevation profile — all derived from this

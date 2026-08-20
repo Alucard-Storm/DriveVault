@@ -95,4 +95,27 @@ void main() {
       expect(redactedTripPoints([], [_zone('Home', 51.5, -0.1)]), isEmpty);
     });
   });
+
+  group('zoneContaining', () {
+    test('returns the zone whose radius contains the point', () {
+      final home = _zone('Home', 51.5000, -0.1000, radiusM: 200);
+      final office = _zone('Office', 51.6000, -0.2000, radiusM: 200);
+
+      final result = zoneContaining(51.5001, -0.1000, [home, office]);
+
+      expect(result?.name, 'Home');
+    });
+
+    test('returns null when the point is outside every zone', () {
+      final home = _zone('Home', 51.5000, -0.1000, radiusM: 200);
+
+      final result = zoneContaining(0, 0, [home]);
+
+      expect(result, isNull);
+    });
+
+    test('returns null for an empty zone list', () {
+      expect(zoneContaining(51.5, -0.1, []), isNull);
+    });
+  });
 }

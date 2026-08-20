@@ -17,7 +17,7 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final summaries = ref.watch(dashboardSummaryProvider);
-    final vehicle = ref.watch(primaryVehicleProvider);
+    final vehicle = ref.watch(activeVehicleProvider);
     final recentTrips = ref.watch(recentTripsProvider);
 
     return CustomScrollView(

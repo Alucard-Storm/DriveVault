@@ -110,7 +110,7 @@ class SettingsScreen extends ConsumerWidget {
     // FutureProviders don't self-heal like StreamProviders do — invalidate
     // the ones that would otherwise show stale cached data post-deletion.
     ref.invalidate(vehicleLifetimeSummaryProvider);
-    ref.invalidate(primaryVehicleProvider);
+    ref.invalidate(activeVehicleProvider);
 
     if (!context.mounted) return;
     ref.read(selectedTabIndexProvider.notifier).state = 0;
