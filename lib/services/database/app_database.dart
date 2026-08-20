@@ -5,13 +5,20 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'daos/fuel_log_dao.dart';
+import 'daos/maintenance_dao.dart';
+import 'daos/odometer_dao.dart';
 import 'daos/privacy_zone_dao.dart';
 import 'daos/trip_dao.dart';
 import 'daos/vehicle_dao.dart';
 import 'encryption/db_passphrase_provider.dart';
 import 'seed/seed_data.dart';
 import 'tables/app_settings_table.dart';
+import 'tables/fuel_logs_table.dart';
+import 'tables/maintenance_records_table.dart';
+import 'tables/odometer_readings_table.dart';
 import 'tables/privacy_zones_table.dart';
+import 'tables/service_reminders_table.dart';
 import 'tables/trip_points_table.dart';
 import 'tables/trips_table.dart';
 import 'tables/vehicles_table.dart';
@@ -19,14 +26,24 @@ import 'tables/vehicles_table.dart';
 part 'app_database.g.dart';
 
 @DriftDatabase(
-  tables: [Vehicles, Trips, TripPoints, PrivacyZones, AppSettings],
-  daos: [VehicleDao, TripDao, PrivacyZoneDao],
+  tables: [
+    Vehicles,
+    Trips,
+    TripPoints,
+    PrivacyZones,
+    AppSettings,
+    OdometerReadings,
+    FuelLogs,
+    ServiceReminders,
+    MaintenanceRecords,
+  ],
+  daos: [VehicleDao, TripDao, PrivacyZoneDao, OdometerDao, FuelLogDao, MaintenanceDao],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -39,6 +56,12 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(privacyZones);
             await m.createTable(appSettings);
           }
+          if (from < 3) {
+            await m.createTable(odometerReadings);
+            await m.createTable(fuelLogs);
+            await m.createTable(serviceReminders);
+            await m.createTable(maintenanceRecords);
+          }
         },
       );
 
@@ -49,6 +72,10 @@ class AppDatabase extends _$AppDatabase {
   /// enforcement isn't currently on — cheap future-proofing.
   Future<void> deleteAllData() {
     return transaction(() async {
+      await delete(fuelLogs).go();
+      await delete(maintenanceRecords).go();
+      await delete(serviceReminders).go();
+      await delete(odometerReadings).go();
       await delete(tripPoints).go();
       await delete(trips).go();
       await delete(privacyZones).go();

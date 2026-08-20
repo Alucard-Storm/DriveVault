@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../services/database/app_database.dart';
+import '../../../shared/providers/database_provider.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/stat_tile.dart';
 import '../../settings/presentation/settings_screen.dart';
+import '../application/odometer_providers.dart';
 import '../application/vehicle_providers.dart';
+import 'fuel_log_screen.dart';
+import 'maintenance_screen.dart';
 
 class VehicleScreen extends ConsumerWidget {
   const VehicleScreen({super.key});
@@ -15,6 +21,7 @@ class VehicleScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final vehicle = ref.watch(primaryVehicleProvider);
     final summary = ref.watch(vehicleLifetimeSummaryProvider);
+    final odometer = ref.watch(currentOdometerProvider);
 
     return CustomScrollView(
       slivers: [
@@ -86,6 +93,30 @@ class VehicleScreen extends ConsumerWidget {
                             loading: () => const CircularProgressIndicator(),
                             error: (e, _) => Text('$e'),
                           ),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: odometer.when(
+                                  data: (m) => StatTile(
+                                    label: 'Odometer',
+                                    value: m == null
+                                        ? 'Not set'
+                                        : formatDistanceKm(m),
+                                  ),
+                                  loading: () => const StatTile(
+                                      label: 'Odometer', value: '…'),
+                                  error: (e, _) => const StatTile(
+                                      label: 'Odometer', value: '—'),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () =>
+                                    _showUpdateOdometerDialog(context, ref, v.id),
+                                child: const Text('Update'),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
@@ -95,10 +126,79 @@ class VehicleScreen extends ConsumerWidget {
                     const Center(child: CircularProgressIndicator()),
                 error: (e, _) => Text('Could not load vehicle: $e'),
               ),
+              const SizedBox(height: 16),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.local_gas_station_outlined,
+                      color: AppColors.accent),
+                  title: const Text('Fuel Log'),
+                  subtitle: const Text('Track fill-ups and fuel economy'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const FuelLogScreen()),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Card(
+                child: ListTile(
+                  leading:
+                      const Icon(Icons.build_outlined, color: AppColors.accent),
+                  title: const Text('Maintenance'),
+                  subtitle: const Text('Service history and reminders'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const MaintenanceScreen()),
+                  ),
+                ),
+              ),
             ]),
           ),
         ),
       ],
     );
+  }
+
+  Future<void> _showUpdateOdometerDialog(
+    BuildContext context,
+    WidgetRef ref,
+    String vehicleId,
+  ) async {
+    final controller = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Update Odometer'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'Current odometer (km)'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (saved != true) return;
+
+    final odometerKm = double.tryParse(controller.text);
+    if (odometerKm == null) return;
+
+    await ref.read(odometerDaoProvider).insertReading(
+          OdometerReadingsCompanion.insert(
+            id: const Uuid().v4(),
+            vehicleId: vehicleId,
+            recordedAt: DateTime.now(),
+            odometerM: odometerKm * 1000,
+          ),
+        );
   }
 }

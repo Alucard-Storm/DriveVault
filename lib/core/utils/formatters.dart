@@ -11,6 +11,11 @@ String formatSpeedKmh(double metersPerSecond) {
   return '${kmh.round()} km/h';
 }
 
+String formatFuelEconomyKmPerL(double? kmPerL) {
+  if (kmPerL == null) return '—';
+  return '${kmPerL.toStringAsFixed(1)} km/L';
+}
+
 String formatDuration(int seconds) {
   final d = Duration(seconds: seconds);
   final h = d.inHours;

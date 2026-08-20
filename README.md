@@ -739,11 +739,11 @@ drivevault/
 ### Phase 5: Advanced Vehicle Features
 
 * [ ] OBD-II support
-* [ ] Fuel tracking
-* [ ] Fuel economy
-* [ ] Odometer tracking
-* [ ] Vehicle maintenance records
-* [ ] Service reminders
+* [x] Fuel tracking
+* [x] Fuel economy
+* [x] Odometer tracking
+* [x] Vehicle maintenance records
+* [x] Service reminders
 * [ ] Engine telemetry
 
 ### Phase 6: Intelligent Features

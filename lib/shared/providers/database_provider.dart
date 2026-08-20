@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../services/database/app_database.dart';
+import '../../services/database/daos/fuel_log_dao.dart';
+import '../../services/database/daos/maintenance_dao.dart';
+import '../../services/database/daos/odometer_dao.dart';
 import '../../services/database/daos/privacy_zone_dao.dart';
 import '../../services/database/daos/trip_dao.dart';
 import '../../services/database/daos/vehicle_dao.dart';
@@ -22,4 +25,16 @@ final tripDaoProvider = Provider<TripDao>(
 
 final privacyZoneDaoProvider = Provider<PrivacyZoneDao>(
   (ref) => ref.watch(databaseProvider).privacyZoneDao,
+);
+
+final odometerDaoProvider = Provider<OdometerDao>(
+  (ref) => ref.watch(databaseProvider).odometerDao,
+);
+
+final fuelLogDaoProvider = Provider<FuelLogDao>(
+  (ref) => ref.watch(databaseProvider).fuelLogDao,
+);
+
+final maintenanceDaoProvider = Provider<MaintenanceDao>(
+  (ref) => ref.watch(databaseProvider).maintenanceDao,
 );
