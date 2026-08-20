@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../location/sampling_tier.dart';
 import 'gps_service.dart';
+import 'models/foreground_notice.dart';
 import 'models/location_permission_result.dart';
 import 'models/location_sample.dart';
 
@@ -34,13 +35,16 @@ class GeolocatorGpsService implements GpsService {
       Geolocator.isLocationServiceEnabled();
 
   @override
-  Stream<LocationSample> watch(SamplingProfile profile) {
+  Stream<LocationSample> watch(SamplingProfile profile, {ForegroundNotice? notice}) {
     return Geolocator.getPositionStream(
-      locationSettings: _locationSettingsFor(profile),
+      locationSettings: _locationSettingsFor(profile, notice ?? ForegroundNotice.recording),
     ).map(_toLocationSample);
   }
 
-  LocationSettings _locationSettingsFor(SamplingProfile profile) {
+  LocationSettings _locationSettingsFor(
+    SamplingProfile profile,
+    ForegroundNotice notice,
+  ) {
     final accuracy = switch (profile.accuracy) {
       LocationAccuracyLevel.medium => LocationAccuracy.medium,
       LocationAccuracyLevel.high => LocationAccuracy.high,
@@ -51,9 +55,9 @@ class GeolocatorGpsService implements GpsService {
         accuracy: accuracy,
         distanceFilter: profile.distanceFilterM,
         intervalDuration: profile.interval,
-        foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'DriveVault is recording a trip',
-          notificationText: 'Tracking your route in the background',
+        foregroundNotificationConfig: ForegroundNotificationConfig(
+          notificationTitle: notice.title,
+          notificationText: notice.text,
           setOngoing: true,
         ),
       );

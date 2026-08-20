@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../services/gps/models/location_permission_result.dart';
 import '../../../shared/providers/database_provider.dart';
+import '../../../shared/providers/gps_provider.dart';
 import '../../../shared/widgets/app_shell.dart';
+import '../../tracking/application/auto_trip_detection_controller.dart';
+import '../../tracking/application/auto_trip_detection_state.dart';
 import '../../vehicles/application/vehicle_providers.dart';
 import '../application/settings_providers.dart';
 import 'privacy_zone_screen.dart';
@@ -14,6 +18,8 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final storageMode = ref.watch(storageModeProvider);
+    final autoDetectEnabled = ref.watch(autoTripDetectionEnabledProvider);
+    final detection = ref.watch(autoTripDetectionControllerProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -68,6 +74,22 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           Card(
+            child: SwitchListTile(
+              secondary: const Icon(Icons.radar_outlined, color: AppColors.accent),
+              title: const Text('Auto-Detect Trips'),
+              subtitle: Text(
+                detection.status == AutoTripDetectionStatus.error
+                    ? (detection.errorMessage ??
+                        'Background detection needs "Always" location access')
+                    : 'Automatically start and stop recording — runs even '
+                        'when the app is closed. Uses more battery.',
+              ),
+              value: autoDetectEnabled.value ?? false,
+              onChanged: (value) => _onToggleAutoDetect(context, ref, value),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
             child: ListTile(
               leading: const Icon(Icons.delete_forever_outlined,
                   color: AppColors.stop),
@@ -80,6 +102,42 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _onToggleAutoDetect(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    if (!enabled) {
+      await ref.read(setAutoTripDetectionEnabledProvider)(false);
+      return;
+    }
+
+    final result = await ref.read(gpsServiceProvider).ensurePermission();
+    if (result != LocationPermissionResult.always) {
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Background location needed'),
+          content: const Text(
+            'DriveVault needs "Allow all the time" location access to '
+            'detect trips automatically. Grant it in system Settings, or '
+            'leave this off and start/stop trips manually.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    await ref.read(setAutoTripDetectionEnabledProvider)(true);
   }
 
   Future<void> _confirmAndDelete(BuildContext context, WidgetRef ref) async {

@@ -171,4 +171,56 @@ void main() {
       expect(engine.state, TripDetectionState.tripping);
     });
   });
+
+  group('TripDetectionEngine.tracking', () {
+    final t0 = DateTime(2026, 1, 1, 10, 0, 0);
+
+    test('starts directly in tripping, skipping the candidateStart warm-up',
+        () {
+      final engine = TripDetectionEngine.tracking();
+      expect(engine.state, TripDetectionState.tripping);
+    });
+
+    test('a single stationary sample immediately enters candidateStop, and '
+        'tripEnded fires after kTripEndMinDuration with no prior warm-up',
+        () {
+      final engine = TripDetectionEngine.tracking();
+
+      final firstStopEvent =
+          engine.addSample(_sample(t0, lat: 0, speedMps: 0));
+      expect(firstStopEvent, TripDetectionEvent.none);
+      expect(engine.state, TripDetectionState.candidateStop);
+
+      final endEvent = engine.addSample(_sample(
+        t0.add(const Duration(seconds: 241)),
+        lat: 0,
+        speedMps: 0,
+      ));
+
+      expect(endEvent, TripDetectionEvent.tripEnded);
+      expect(engine.state, TripDetectionState.idle);
+    });
+  });
+
+  group('TripDetectionEngine maxAcceptableAccuracyM', () {
+    final t0 = DateTime(2026, 1, 1, 10, 0, 0);
+
+    test('a sample between the default and a looser custom threshold is '
+        'rejected by default but accepted with the looser value', () {
+      final defaultEngine = TripDetectionEngine();
+      final looseEngine = TripDetectionEngine(maxAcceptableAccuracyM: 50);
+
+      final sample =
+          _sample(t0, lat: 0, speedMps: 5, accuracyM: 40); // between 25 and 50
+
+      final defaultEvent = defaultEngine.addSample(sample);
+      final looseEvent = looseEngine.addSample(sample);
+
+      expect(defaultEvent, TripDetectionEvent.none);
+      expect(defaultEngine.state, TripDetectionState.idle);
+
+      expect(looseEvent, TripDetectionEvent.none); // not started yet either
+      expect(looseEngine.state, TripDetectionState.candidateStart);
+    });
+  });
 }

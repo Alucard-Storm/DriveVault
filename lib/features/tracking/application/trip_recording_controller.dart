@@ -6,12 +6,15 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/constants/tracking_constants.dart';
 import '../../../services/database/app_database.dart';
+import '../../../services/gps/models/foreground_notice.dart';
 import '../../../services/gps/models/location_permission_result.dart';
 import '../../../services/gps/models/location_sample.dart';
 import '../../../services/location/sampling_tier.dart';
+import '../../../services/location/trip_detection_engine.dart';
 import '../../../services/location/trip_recording_engine.dart';
 import '../../../shared/providers/database_provider.dart';
 import '../../../shared/providers/gps_provider.dart';
+import '../../settings/application/settings_providers.dart';
 import 'trip_recording_state.dart';
 
 final tripRecordingControllerProvider =
@@ -24,6 +27,13 @@ final tripRecordingControllerProvider =
 /// and persists the trip summary on stop.
 class TripRecordingController extends Notifier<TripRecordingState> {
   TripRecordingEngine? _engine;
+
+  /// Only non-null when the auto-detect setting was on at the moment this
+  /// trip started (captured once, not re-read live — see
+  /// AutoTripDetectionController's design notes). Watches for this trip
+  /// ending, regardless of whether the trip itself was started manually or
+  /// automatically — "I forgot to press Stop" is half the feature's value.
+  TripDetectionEngine? _stopDetector;
   StreamSubscription<LocationSample>? _positionSub;
   Timer? _tickTimer;
   DateTime? _startedAt;
@@ -68,6 +78,25 @@ class TripRecordingController extends Notifier<TripRecordingState> {
         );
 
     _engine = TripRecordingEngine();
+    // Deliberate one-shot snapshot of whatever's currently cached, not a
+    // live watch (toggling the setting mid-trip must not orphan a trip
+    // with nothing left to stop it, nor retroactively attach a stopper to
+    // a trip the user is watching manually — see AutoTripDetectionController's
+    // design notes) and NOT an awaited `.future` either: a StreamProvider's
+    // `.future` only resolves once something actively subscribes to pump
+    // it, which nothing here guarantees — awaiting it hung indefinitely in
+    // tests that don't happen to have AutoTripDetectionController alive.
+    // `.value` degrades safely to "off" if the setting hasn't loaded yet —
+    // notably right after cold app start, before AutoTripDetectionController's
+    // own build() has had a microtask to resolve it. A trip started that
+    // early gets no stop-detector for its entire duration (falls back to
+    // manual Stop, today's existing behavior) rather than hanging. Rare in
+    // practice since the setting is almost always already resolved by the
+    // time a user reaches the Start Trip button.
+    final autoDetectOn = ref.read(autoTripDetectionEnabledProvider).value ?? false;
+    _stopDetector = autoDetectOn
+        ? TripDetectionEngine.tracking(maxAcceptableAccuracyM: kAutoDetectMaxAcceptableAccuracyM)
+        : null;
     _startedAt = startedAt;
     _pendingPoints.clear();
     _candidateTier = null;
@@ -119,6 +148,7 @@ class TripRecordingController extends Notifier<TripRecordingState> {
     }
 
     _engine = null;
+    _stopDetector = null;
     _startedAt = null;
     state = const TripRecordingState();
   }
@@ -127,7 +157,9 @@ class TripRecordingController extends Notifier<TripRecordingState> {
     _positionSub?.cancel();
     _activeStreamTier = tier;
     final gps = ref.read(gpsServiceProvider);
-    _positionSub = gps.watch(profileForTier(tier)).listen(_onSample);
+    _positionSub = gps
+        .watch(profileForTier(tier), notice: ForegroundNotice.recording)
+        .listen(_onSample);
   }
 
   void _onSample(LocationSample sample) {
@@ -160,6 +192,20 @@ class TripRecordingController extends Notifier<TripRecordingState> {
     }
 
     _maybeSwitchTier(sample.speedMps ?? 0);
+
+    // Fed unconditionally, not gated on `accepted` — TripDetectionEngine
+    // has its own independent accuracy gate, and `accepted` also encodes
+    // GPS-jump-implausibility checks that have nothing to do with stop
+    // detection; piggybacking on it would silently couple two unrelated
+    // concerns.
+    final stopDetector = _stopDetector;
+    if (stopDetector != null) {
+      final event = stopDetector.addSample(sample);
+      if (event == TripDetectionEvent.tripEnded) {
+        _stopDetector = null;
+        scheduleMicrotask(stop);
+      }
+    }
 
     state = state.copyWith(
       distanceM: engine.distanceM,

@@ -7,10 +7,11 @@ enum TripDetectionState { idle, candidateStart, tripping, candidateStop }
 enum TripDetectionEvent { none, tripStarted, tripEnded }
 
 /// Pure decision logic for "has a trip started/ended", given a sequence of
-/// [LocationSample]s from background location monitoring. NOT wired to any
-/// real background-monitoring service in this phase — mirrors the Phase 5
-/// OBD-II deferral: this is the tested decision logic a future integration
-/// would call, not the integration itself.
+/// [LocationSample]s from background location monitoring. Driven by
+/// `AutoTripDetectionController` during the idle phase (default constructor,
+/// watching for a trip to start) and by `TripRecordingController`'s own
+/// stop-detector during the recording phase ([TripDetectionEngine.tracking],
+/// watching an already-underway trip for when it ends).
 ///
 /// Duration-based thresholds rather than sample-count, unlike
 /// `TripRecordingEngine`'s tier-change debounce (safe there since it runs
@@ -19,6 +20,25 @@ enum TripDetectionEvent { none, tripStarted, tripEnded }
 /// tier, so a duration computed from the samples' own timestamps is
 /// rate-invariant.
 class TripDetectionEngine {
+  TripDetectionEngine({this.maxAcceptableAccuracyM = kMaxAcceptableAccuracyM});
+
+  /// Starts directly in [TripDetectionState.tripping] rather than [idle] —
+  /// for a stop-only detector attached to a trip already known to be
+  /// underway (manually or automatically started), which doesn't need to
+  /// re-derive "has this trip started" from scratch. `_lastSample` stays
+  /// null initially; that's safe since `_isMoving` only falls back to it
+  /// when a sample has no reported speed, and real GPS fixes always report
+  /// one — worst case costs one extra sample before `candidateStop` begins.
+  TripDetectionEngine.tracking({this.maxAcceptableAccuracyM = kMaxAcceptableAccuracyM})
+      : _state = TripDetectionState.tripping;
+
+  /// Looser than the default for a detector built with
+  /// [kAutoDetectMaxAcceptableAccuracyM] — automatic detection tolerates
+  /// noisier fixes than [TripRecordingEngine]'s meter-level distance
+  /// accumulation needs, since it only has to resolve a 100m-scale
+  /// displacement over 45+ seconds.
+  final double maxAcceptableAccuracyM;
+
   TripDetectionState _state = TripDetectionState.idle;
   LocationSample? _lastSample;
   LocationSample? _candidateStartAnchor;
@@ -33,7 +53,7 @@ class TripDetectionEngine {
   /// `TripRecordingEngine`.
   TripDetectionEvent addSample(LocationSample sample) {
     if (sample.accuracyM != null &&
-        sample.accuracyM! > kMaxAcceptableAccuracyM) {
+        sample.accuracyM! > maxAcceptableAccuracyM) {
       return TripDetectionEvent.none;
     }
 

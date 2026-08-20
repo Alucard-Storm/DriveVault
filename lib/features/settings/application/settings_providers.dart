@@ -19,3 +19,21 @@ final storageModeProvider = FutureProvider<String>((ref) async {
       );
   return 'local_only';
 });
+
+const _autoDetectSettingsKey = 'auto_trip_detection_enabled';
+
+/// Whether automatic (background) trip detection is on. Reactive via
+/// `watchValue` — not a one-shot `getValue` read — so toggling it in
+/// Settings propagates everywhere it's read, matching the pattern
+/// `activeVehicleProvider` already established (a one-shot read here
+/// wouldn't self-heal when the setting changes). Defaults to false: an
+/// unset key reads back as null, and `null == 'true'` is false.
+final autoTripDetectionEnabledProvider = StreamProvider<bool>((ref) => ref
+    .watch(appSettingsDaoProvider)
+    .watchValue(_autoDetectSettingsKey)
+    .map((v) => v == 'true'));
+
+final setAutoTripDetectionEnabledProvider =
+    Provider<Future<void> Function(bool)>((ref) => (bool enabled) => ref
+        .read(appSettingsDaoProvider)
+        .setValue(_autoDetectSettingsKey, enabled ? 'true' : 'false'));

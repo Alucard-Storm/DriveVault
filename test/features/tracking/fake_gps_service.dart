@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drivevault/services/gps/gps_service.dart';
+import 'package:drivevault/services/gps/models/foreground_notice.dart';
 import 'package:drivevault/services/gps/models/location_permission_result.dart';
 import 'package:drivevault/services/gps/models/location_sample.dart';
 import 'package:drivevault/services/location/sampling_tier.dart';
@@ -14,10 +15,13 @@ class FakeGpsService implements GpsService {
     this.serviceEnabled = true,
   });
 
-  final LocationPermissionResult permissionResult;
+  /// Mutable (not `final`) so a test can flip it mid-scenario — e.g. to
+  /// simulate permission being revoked exactly at an auto-detect hand-off.
+  LocationPermissionResult permissionResult;
   final bool serviceEnabled;
 
   final List<SamplingProfile> watchedProfiles = [];
+  final List<ForegroundNotice?> watchedNotices = [];
   StreamController<LocationSample>? _controller;
 
   @override
@@ -28,8 +32,9 @@ class FakeGpsService implements GpsService {
   Future<bool> isLocationServiceEnabled() async => serviceEnabled;
 
   @override
-  Stream<LocationSample> watch(SamplingProfile profile) {
+  Stream<LocationSample> watch(SamplingProfile profile, {ForegroundNotice? notice}) {
     watchedProfiles.add(profile);
+    watchedNotices.add(notice);
     _controller?.close();
     final controller = StreamController<LocationSample>.broadcast();
     _controller = controller;

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/legacy.dart';
 
 import '../../features/analytics/presentation/stats_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/tracking/application/auto_trip_detection_controller.dart';
 import '../../features/tracking/presentation/tracking_screen.dart';
 import '../../features/trips/presentation/trip_history_screen.dart';
 import '../../features/vehicles/presentation/vehicle_screen.dart';
@@ -23,6 +24,11 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // `read`, not `watch` — this is purely the app-lifetime activation
+    // point for background auto-detection; watching it would couple
+    // IndexedStack rebuilds to every arm/disarm state change.
+    ref.read(autoTripDetectionControllerProvider.notifier);
+
     final index = ref.watch(selectedTabIndexProvider);
 
     return Scaffold(
