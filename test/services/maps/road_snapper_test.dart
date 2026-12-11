@@ -74,4 +74,28 @@ void main() {
       [(12.0, 22.0), (12.1, 22.1)],
     ]);
   });
+
+  test('coverage counts each driven piece of road once', () {
+    // A straight road ~1.1 km long; drive the first half, twice.
+    final road = [for (var i = 0; i <= 10; i++) (10.0 + i * 0.001, 20.0)];
+    final snapper = RoadSnapper([road]);
+    final half = snapper.snap([road[0], road[5]]);
+    const whole = (9.0, 19.0, 11.0, 21.0);
+
+    final once = snapper.coverage(half, whole);
+    final twice = snapper.coverage([...half, ...half], whole);
+    expect(once.roadM, closeTo(1112, 25));
+    expect(once.drivenM / once.roadM, closeTo(0.5, 0.03));
+    expect(twice.drivenM, once.drivenM);
+  });
+
+  test('coverage only looks inside the view', () {
+    final road = [for (var i = 0; i <= 10; i++) (10.0 + i * 0.001, 20.0)];
+    final snapper = RoadSnapper([road]);
+    final all = snapper.snap([road.first, road.last]);
+    // A view holding only the first half of the road.
+    final c = snapper.coverage(all, (9.9, 19.9, 10.005, 20.1));
+    expect(c.drivenM / c.roadM, closeTo(1.0, 0.01));
+    expect(c.roadM, closeTo(556, 25));
+  });
 }

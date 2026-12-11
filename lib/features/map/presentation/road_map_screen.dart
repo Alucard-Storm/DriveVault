@@ -66,6 +66,7 @@ class _RoadMapScreenState extends ConsumerState<RoadMapScreen> {
                   // Kept across reloads, so panning never blanks the map.
                   lines: lines.value ?? const [],
                   filter: _filter,
+                  period: ref.watch(roadMapPeriodProvider),
                   showLocation: location.value ?? false,
                   start: start.value,
                   loadedArea: area,
@@ -136,6 +137,7 @@ class _RoadMap extends StatefulWidget {
   const _RoadMap({
     required this.lines,
     required this.filter,
+    required this.period,
     required this.showLocation,
     required this.start,
     required this.loadedArea,
@@ -145,6 +147,7 @@ class _RoadMap extends StatefulWidget {
 
   final List<DrivenLine> lines;
   final RoadFilter filter;
+  final RoadPeriod period;
   final bool showLocation;
   final LatLng? start;
   final LatLngBounds? loadedArea;
@@ -162,6 +165,16 @@ class _RoadMapState extends State<_RoadMap> {
 
   List<DrivenLine> get _visible =>
       widget.lines.where(widget.filter.includes).toList();
+
+  /// How much of the roads on screen the matched tracks cover, as of the last
+  /// matching pass (panning to ground that is already matched leaves it stale).
+  final _coverage = ValueNotifier<({double roadM, double drivenM})?>(null);
+
+  @override
+  void dispose() {
+    _coverage.dispose();
+    super.dispose();
+  }
 
   /// Each track already laid onto the roads, by identity. A track is matched
   /// once and kept, so panning and zooming never redraw what is on screen.
@@ -192,6 +205,7 @@ class _RoadMapState extends State<_RoadMap> {
   /// on screen.
   Future<void> _onDataChanged() async {
     _matched.clear();
+    _coverage.value = null;
     final generation = ++_generation;
     await _draw();
     if (generation == _generation) await _matchNew();
@@ -234,15 +248,30 @@ class _RoadMapState extends State<_RoadMap> {
       final tQuery = clock.elapsedMilliseconds;
       if (features.isEmpty) return; // tiles not ready; try again next time
 
-      final snapped = await snapFeaturesInBackground(features, [
-        for (final line in todo)
-          [for (final p in line.points) (p.latitude, p.longitude)],
-      ]);
+      final result = await snapFeaturesInBackground(
+        features,
+        [
+          for (final line in todo)
+            [for (final p in line.points) (p.latitude, p.longitude)],
+        ],
+        alreadyDriven: [
+          for (final lines in _matched.values)
+            for (final l in lines)
+              [for (final p in l.points) (p.latitude, p.longitude)],
+        ],
+        view: (
+          view.southwest.latitude,
+          view.southwest.longitude,
+          view.northeast.latitude,
+          view.northeast.longitude,
+        ),
+      );
       if (generation != _generation) return; // the data changed meanwhile
 
       for (var i = 0; i < todo.length; i++) {
-        _matched[todo[i]] = _snappedOrRaw(todo[i], snapped[i]).toList();
+        _matched[todo[i]] = _snappedOrRaw(todo[i], result.lines[i]).toList();
       }
+      _coverage.value = result.coverage;
       final tSnap = clock.elapsedMilliseconds;
       await _draw();
       // TEMPORARY timing
@@ -273,7 +302,7 @@ class _RoadMapState extends State<_RoadMap> {
   Widget build(BuildContext context) {
     // Open on the user's city: their live position, else their latest trip.
     final city = widget.showLocation || widget.start != null;
-    return MapLibreMap(
+    final map = MapLibreMap(
       styleString: monochromeRoadStyle,
       initialCameraPosition: CameraPosition(
         target: widget.start ?? const LatLng(20, 0),
@@ -286,6 +315,29 @@ class _RoadMapState extends State<_RoadMap> {
       onMapCreated: (controller) => _controller = controller,
       onStyleLoadedCallback: _addLayers,
       onCameraIdle: _onCameraIdle,
+    );
+    return Stack(
+      children: [
+        map,
+        Positioned(
+          left: 16,
+          bottom: 28,
+          child: ValueListenableBuilder(
+            valueListenable: _coverage,
+            builder: (context, c, _) {
+              if (c == null || c.roadM <= 0) return const SizedBox.shrink();
+              final pct = (100 * c.drivenM / c.roadM).clamp(0, 100).round();
+              return Chip(
+                label: Text(
+                  '$pct% of roads in view · '
+                  '${(c.drivenM / 1000).toStringAsFixed(1)} km driven '
+                  '(${widget.period.label.toLowerCase()})',
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 

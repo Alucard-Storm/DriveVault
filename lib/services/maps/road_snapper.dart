@@ -13,6 +13,9 @@ const _maxSnapM = 40.0; // a point farther than this from any road is dropped
 const _cellDeg = 0.0005; // grid cell, ~55 m
 const _mPerDegLat = 111320.0;
 
+/// A map view as (south, west, north, east).
+typedef Bounds = (double, double, double, double);
+
 /// Snaps GPS tracks onto a road network, entirely on the device.
 ///
 /// Each point goes to its nearest road node. Consecutive points are joined by
@@ -134,6 +137,43 @@ class RoadSnapper {
     return null;
   }
 
+  /// How much of the road network inside [view] the [driven] lines cover:
+  /// metres of distinct road pieces, so driving a road twice counts once.
+  /// Lines must be ones this snapper produced (their points are its nodes);
+  /// pieces it doesn't know are skipped.
+  ///
+  /// shortcut: a piece counts as inside when its first node is, so the figure
+  /// is off by a piece at the edge of the view.
+  ({double roadM, double drivenM}) coverage(List<List<Pt>> driven, Bounds view) {
+    bool inside(int n) =>
+        _pts[n].$1 >= view.$1 &&
+        _pts[n].$1 <= view.$3 &&
+        _pts[n].$2 >= view.$2 &&
+        _pts[n].$2 <= view.$4;
+    int edge(int a, int b) => a < b ? a * 0x100000000 + b : b * 0x100000000 + a;
+
+    var roadM = 0.0;
+    for (var a = 0; a < _pts.length; a++) {
+      if (!inside(a)) continue;
+      for (final b in _edges[a]) {
+        if (a < b) roadM += _distance(_pts[a], _pts[b]);
+      }
+    }
+
+    final seen = <int>{};
+    var drivenM = 0.0;
+    for (final line in driven) {
+      for (var i = 1; i < line.length; i++) {
+        final a = _ids[_key(line[i - 1].$1, line[i - 1].$2)];
+        final b = _ids[_key(line[i].$1, line[i].$2)];
+        if (a == null || b == null || a == b) continue;
+        if (!_edges[a].contains(b) || !inside(a)) continue;
+        if (seen.add(edge(a, b))) drivenM += _distance(_pts[a], _pts[b]);
+      }
+    }
+    return (roadM: roadM, drivenM: drivenM);
+  }
+
   /// The track laid onto the roads, as one or more lines. Empty if none of it
   /// is near a road.
   List<List<Pt>> snap(List<Pt> track) {
@@ -194,16 +234,37 @@ List<List<Pt>> roadLinesFromFeatures(List features) {
   return roads;
 }
 
-List<List<List<Pt>>> _snapFeatures(List features, List<List<Pt>> tracks) {
+/// Snapped tracks plus how much of the roads in view [alreadyDriven] and the
+/// new tracks cover together.
+typedef SnapResult = ({
+  List<List<List<Pt>>> lines,
+  ({double roadM, double drivenM}) coverage,
+});
+
+SnapResult _snapFeatures(
+  List features,
+  List<List<Pt>> tracks,
+  List<List<Pt>> alreadyDriven,
+  Bounds view,
+) {
   final snapper = RoadSnapper(roadLinesFromFeatures(features));
-  return [for (final track in tracks) snapper.snap(track)];
+  final lines = [for (final track in tracks) snapper.snap(track)];
+  return (
+    lines: lines,
+    coverage: snapper.coverage([
+      ...alreadyDriven,
+      for (final l in lines) ...l,
+    ], view),
+  );
 }
 
 /// Reads the road features and snaps every track on a background isolate, so
 /// none of it touches the UI thread. Top-level on purpose: a closure made
 /// inside a widget would drag the widget into the isolate message.
-Future<List<List<List<Pt>>>> snapFeaturesInBackground(
+Future<SnapResult> snapFeaturesInBackground(
   List features,
-  List<List<Pt>> tracks,
-) =>
-    Isolate.run(() => _snapFeatures(features, tracks));
+  List<List<Pt>> tracks, {
+  List<List<Pt>> alreadyDriven = const [],
+  Bounds view = (-90, -180, 90, 180),
+}) =>
+    Isolate.run(() => _snapFeatures(features, tracks, alreadyDriven, view));
