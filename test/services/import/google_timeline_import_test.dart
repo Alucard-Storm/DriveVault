@@ -105,4 +105,31 @@ void main() {
     expect(trip.endedAt, isNotNull);
     expect(await db.tripDao.getTripPoints(trip.id), hasLength(3));
   });
+
+  test('parses coordinates even when the degree sign is mis-decoded', () {
+    final text = _android.replaceAll('°', 'Â°');
+    expect(parseGoogleTimeline(text).single.points.map((p) => p.lat),
+        [10.0, 10.05, 10.1]);
+  });
+
+  test('re-importing replaces an earlier import that saved no points',
+      () async {
+    final db = AppDatabase.forTesting();
+    addTearDown(db.close);
+    final vehicleId = (await db.vehicleDao.watchAllVehicles().first).first.id;
+    final drive = parseGoogleTimeline(_android).single;
+    final bare = TimelineDrive(
+      startedAt: drive.startedAt,
+      endedAt: drive.endedAt,
+      distanceM: drive.distanceM,
+      points: const [],
+    );
+
+    expect(await importTimelineDrives(db, [bare], vehicleId: vehicleId), 1);
+    expect(await importTimelineDrives(db, [drive], vehicleId: vehicleId), 1);
+
+    final trips = await db.tripDao.getAllTrips();
+    expect(trips, hasLength(1));
+    expect(await db.tripDao.getTripPoints(trips.single.id), hasLength(3));
+  });
 }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -177,7 +179,9 @@ class SettingsScreen extends ConsumerWidget {
       if (file == null) return;
 
       say('Reading Timeline file…');
-      final content = await file.readAsString();
+      // Not readAsString(): the Android picker decodes that as Latin-1 and
+      // turns every degree sign in the file into garbage.
+      final content = utf8.decode(await file.readAsBytes(), allowMalformed: true);
       final drives = await parseGoogleTimelineInBackground(content);
       final vehicle = container.read(activeVehicleProvider).value;
       messenger.hideCurrentSnackBar();

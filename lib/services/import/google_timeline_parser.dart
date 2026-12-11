@@ -124,12 +124,12 @@ double? _number(Object? value) => value is num
 (double, double)? _latLng(Object? value) {
   if (value is Map) value = value['latLng'];
   if (value is! String) return null;
-  final parts = value.replaceAll('geo:', '').replaceAll('°', '').split(',');
-  if (parts.length < 2) return null;
-  final lat = double.tryParse(parts[0].trim());
-  final lng = double.tryParse(parts[1].trim());
-  if (lat == null || lng == null || lat.abs() > 90 || lng.abs() > 180) {
-    return null;
-  }
+  // Pull out the two numbers and ignore whatever surrounds them, so a
+  // mis-decoded degree sign can't break the parse.
+  final numbers = RegExp(r'-?\d+(\.\d+)?').allMatches(value).toList();
+  if (numbers.length < 2) return null;
+  final lat = double.parse(numbers[0].group(0)!);
+  final lng = double.parse(numbers[1].group(0)!);
+  if (lat.abs() > 90 || lng.abs() > 180) return null;
   return (lat, lng);
 }

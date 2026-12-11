@@ -13,26 +13,45 @@ bool isImportedTrip(Trip trip) => trip.id.startsWith(_idPrefix);
 /// Saves [drives] as trips of [vehicleId] and returns how many were added.
 ///
 /// A drive overlapping any existing trip is skipped: DriveVault's own GPS
-/// recording always wins, and re-importing the same file adds nothing.
+/// recording always wins, and re-importing the same file adds nothing. The one
+/// exception: an earlier import that saved no route points is replaced, so a
+/// bad import can be repaired by importing the file again.
 Future<int> importTimelineDrives(
   AppDatabase db,
   List<TimelineDrive> drives, {
   required String vehicleId,
 }) {
   return db.transaction(() async {
+    final withPoints = {
+      for (final row in await db
+          .customSelect('SELECT DISTINCT trip_id FROM trip_points')
+          .get())
+        row.read<String>('trip_id'),
+    };
     final taken = [
       for (final t in await db.tripDao.getAllTrips())
-        (t.startedAt, t.endedAt ?? DateTime.now()),
+        (
+          start: t.startedAt,
+          end: t.endedAt ?? DateTime.now(),
+          id: t.id,
+          replaceable: isImportedTrip(t) && !withPoints.contains(t.id),
+        ),
     ];
 
     var imported = 0;
     for (final drive in drives) {
-      final overlaps = taken.any(
-        (range) =>
-            drive.startedAt.isBefore(range.$2) &&
-            range.$1.isBefore(drive.endedAt),
-      );
-      if (overlaps) continue;
+      final overlapping = taken
+          .where(
+            (t) =>
+                drive.startedAt.isBefore(t.end) &&
+                t.start.isBefore(drive.endedAt),
+          )
+          .toList();
+      if (overlapping.any((t) => !t.replaceable)) continue;
+      for (final t in overlapping) {
+        await (db.delete(db.trips)..where((r) => r.id.equals(t.id))).go();
+        taken.remove(t);
+      }
 
       final id = '$_idPrefix${const Uuid().v4()}';
       final durationS = drive.endedAt.difference(drive.startedAt).inSeconds;
@@ -67,7 +86,12 @@ Future<int> importTimelineDrives(
             longitude: point.lng,
           ),
       ]);
-      taken.add((drive.startedAt, drive.endedAt));
+      taken.add((
+        start: drive.startedAt,
+        end: drive.endedAt,
+        id: id,
+        replaceable: drive.points.isEmpty,
+      ));
       imported++;
     }
     return imported;
