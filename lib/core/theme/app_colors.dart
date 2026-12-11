@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Dark, premium automotive-dashboard palette — deliberately blue/teal
 /// rather than red/orange, since DriveVault is a driving journal, not a
