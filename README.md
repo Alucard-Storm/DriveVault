@@ -724,7 +724,7 @@ drivevault/
 * [x] JSON export
 * [x] CSV export
 * [x] Complete data deletion
-* [ ] Google Maps Timeline import
+* [x] Google Maps Timeline import
 * [x] Local-only mode
 
 ### Phase 4: Cloud

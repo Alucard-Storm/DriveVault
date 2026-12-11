@@ -10,6 +10,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../services/analytics/trip_series.dart';
 import '../../../services/database/app_database.dart';
 import '../../../services/export/trip_export_service.dart';
+import '../../../services/import/google_timeline_importer.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/stat_tile.dart';
 import '../application/trip_history_providers.dart';
@@ -47,6 +48,9 @@ class TripDetailScreen extends ConsumerWidget {
                 style:
                     const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               ),
+              if (isImportedTrip(t))
+                const Text('Imported from Google Timeline',
+                    style: TextStyle(color: AppColors.onSurfaceMuted)),
               const SizedBox(height: 8),
               _NarrativeSection(tripId: tripId),
               const SizedBox(height: 24),
@@ -65,17 +69,19 @@ class TripDetailScreen extends ConsumerWidget {
                   StatTile(
                       label: 'Duration', value: formatDuration(t.durationS)),
                   StatTile(
+                      label: 'Average Speed',
+                      value: formatSpeedKmh(t.averageSpeedMps)),
+                  if (!isImportedTrip(t)) ...[
+                  StatTile(
                       label: 'Moving Time',
                       value: formatDuration(t.movingDurationS)),
                   StatTile(
                       label: 'Stopped Time',
                       value: formatDuration(t.stoppedDurationS)),
                   StatTile(
-                      label: 'Average Speed',
-                      value: formatSpeedKmh(t.averageSpeedMps)),
-                  StatTile(
                       label: 'Maximum Speed',
                       value: formatSpeedKmh(t.maximumSpeedMps)),
+                  ],
                 ],
               ),
             ],
