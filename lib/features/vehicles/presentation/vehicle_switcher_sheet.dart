@@ -33,7 +33,10 @@ class VehicleSwitcherSheet extends ConsumerWidget {
                     const Icon(Icons.directions_car, color: AppColors.accent),
                 title: Text(vehicle.name),
                 subtitle:
-                    Text('${vehicle.make} ${vehicle.model} · ${vehicle.year}'),
+                    Text([
+                  '${vehicle.make} ${vehicle.model}'.trim(),
+                  '${vehicle.year}',
+                ].where((p) => p.isNotEmpty).join(' · ')),
                 trailing: vehicle.id == activeId
                     ? const Icon(Icons.check, color: AppColors.accent)
                     : null,

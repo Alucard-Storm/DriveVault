@@ -18,4 +18,7 @@ class VehicleDao extends DatabaseAccessor<AppDatabase> with _$VehicleDaoMixin {
 
   Future<int> insertVehicle(VehiclesCompanion vehicle) =>
       into(vehicles).insert(vehicle);
+
+  Future<void> updateVehicle(String id, VehiclesCompanion changes) =>
+      (update(vehicles)..where((v) => v.id.equals(id))).write(changes);
 }

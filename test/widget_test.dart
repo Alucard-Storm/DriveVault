@@ -1,4 +1,5 @@
 import 'package:drivevault/app.dart';
+import 'package:drivevault/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:drivevault/services/database/app_database.dart';
 import 'package:drivevault/shared/providers/database_provider.dart';
 import 'package:drivevault/shared/providers/gps_provider.dart';
@@ -13,6 +14,8 @@ void main() {
       (tester) async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);
+    // A fresh database would open the welcome wizard (tested separately).
+    await db.appSettingsDao.setValue(onboardingDoneKey, 'true');
 
     await tester.pumpWidget(
       ProviderScope(
