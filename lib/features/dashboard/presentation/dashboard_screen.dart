@@ -7,6 +7,7 @@ import '../../../services/database/daos/trip_dao.dart';
 import '../../../shared/widgets/app_shell.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/stat_tile.dart';
+import '../../map/presentation/road_map_screen.dart';
 import '../../trips/presentation/trip_detail_screen.dart';
 import '../../vehicles/application/vehicle_providers.dart';
 import '../application/dashboard_providers.dart';
@@ -22,9 +23,18 @@ class DashboardScreen extends ConsumerWidget {
 
     return CustomScrollView(
       slivers: [
-        const SliverAppBar(
-          title: Text('DriveVault'),
+        SliverAppBar(
+          title: const Text('DriveVault'),
           floating: true,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.map_outlined),
+              tooltip: 'My Roads',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const RoadMapScreen()),
+              ),
+            ),
+          ],
         ),
         SliverPadding(
           padding: const EdgeInsets.all(16),

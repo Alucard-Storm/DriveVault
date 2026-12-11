@@ -151,6 +151,11 @@ class TripDao extends DatabaseAccessor<AppDatabase> with _$TripDaoMixin {
     return query.get();
   }
 
+  /// Every trip's GPS samples in one query, in time order, for the road map.
+  Future<List<TripPoint>> getAllTripPoints() =>
+      (select(tripPoints)..orderBy([(p) => OrderingTerm.asc(p.timestamp)]))
+          .get();
+
   /// Ordered GPS samples for one trip — feeds the route polyline, speed
   /// graph, and elevation profile on the trip detail screen.
   Future<List<TripPoint>> getTripPoints(String tripId) {
