@@ -13,6 +13,7 @@ import '../../vehicles/application/vehicle_providers.dart';
 import '../application/analytics_providers.dart';
 import 'driving_patterns_screen.dart';
 import 'route_insights_screen.dart';
+import 'year_recap_screen.dart';
 
 class StatsScreen extends ConsumerWidget {
   const StatsScreen({super.key});
@@ -32,6 +33,15 @@ class StatsScreen extends ConsumerWidget {
             activeVehicleName == null ? 'Stats' : 'Stats · $activeVehicleName',
           ),
           floating: true,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.auto_awesome_outlined),
+              tooltip: 'Year recap',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const YearRecapScreen()),
+              ),
+            ),
+          ],
         ),
         SliverToBoxAdapter(
           child: Padding(
