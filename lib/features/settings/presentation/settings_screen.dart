@@ -160,6 +160,8 @@ class SettingsScreen extends ConsumerWidget {
 
   Future<void> _importTimeline(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
+    // `ref` dies when this screen is left, and the import outlives the screen.
+    final container = ProviderScope.containerOf(context);
     void say(String text) =>
         messenger.showSnackBar(SnackBar(content: Text(text)));
 
@@ -177,7 +179,7 @@ class SettingsScreen extends ConsumerWidget {
       say('Reading Timeline file…');
       final content = await file.readAsString();
       final drives = await parseGoogleTimelineInBackground(content);
-      final vehicle = ref.read(activeVehicleProvider).value;
+      final vehicle = container.read(activeVehicleProvider).value;
       messenger.hideCurrentSnackBar();
       if (drives.isEmpty || vehicle == null) {
         say('No drives found in that file.');
@@ -209,14 +211,14 @@ class SettingsScreen extends ConsumerWidget {
       if (confirmed != true) return;
 
       final imported = await importTimelineDrives(
-        ref.read(databaseProvider),
+        container.read(databaseProvider),
         drives,
         vehicleId: vehicle.id,
       );
-      ref.invalidate(allTripsProvider);
-      ref.invalidate(dashboardSummaryProvider);
-      ref.invalidate(vehicleLifetimeSummaryProvider);
-      ref.invalidate(currentOdometerProvider);
+      container.invalidate(allTripsProvider);
+      container.invalidate(dashboardSummaryProvider);
+      container.invalidate(vehicleLifetimeSummaryProvider);
+      container.invalidate(currentOdometerProvider);
       say('Imported $imported drives, skipped ${drives.length - imported}.');
     } on FormatException {
       messenger.hideCurrentSnackBar();
