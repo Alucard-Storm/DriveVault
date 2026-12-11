@@ -151,10 +151,27 @@ class TripDao extends DatabaseAccessor<AppDatabase> with _$TripDaoMixin {
     return query.get();
   }
 
-  /// Every trip's GPS samples in one query, in time order, for the road map.
-  Future<List<TripPoint>> getAllTripPoints() =>
-      (select(tripPoints)..orderBy([(p) => OrderingTerm.asc(p.timestamp)]))
-          .get();
+  /// Samples inside a lat/lng box, in time order, for the road map. With
+  /// [since], only samples recorded at or after that time.
+  ///
+  /// shortcut: a plain range scan with no index, and the antimeridian isn't
+  /// handled; add an index on (latitude, longitude) if this gets slow.
+  Future<List<TripPoint>> getPointsInBounds({
+    required double south,
+    required double west,
+    required double north,
+    required double east,
+    DateTime? since,
+  }) {
+    final query = select(tripPoints)
+      ..where((p) =>
+          p.latitude.isBetweenValues(south, north) &
+          p.longitude.isBetweenValues(west, east));
+    if (since != null) {
+      query.where((p) => p.timestamp.isBiggerOrEqualValue(since));
+    }
+    return (query..orderBy([(p) => OrderingTerm.asc(p.timestamp)])).get();
+  }
 
   /// Ordered GPS samples for one trip — feeds the route polyline, speed
   /// graph, and elevation profile on the trip detail screen.

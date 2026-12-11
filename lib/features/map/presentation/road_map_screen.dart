@@ -3,8 +3,8 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/map_constants.dart';
-import '../../../services/analytics/trip_series.dart';
 import '../../../services/maps/driven_lines.dart';
+import '../../../services/maps/road_snapper.dart';
 import '../application/road_map_providers.dart';
 
 enum RoadFilter {
@@ -23,7 +23,17 @@ enum RoadFilter {
       };
 }
 
-/// Roads only, in grey, with the ones already driven lit up.
+/// Below this zoom a screen covers too much to load every road in it.
+const _minLoadZoom = 9.0;
+
+/// Roads are only detailed enough to snap to from about this zoom.
+const _minSnapZoom = 13.0;
+
+/// Tracks matched per pass.
+const _batch = 300;
+
+/// Roads only, in grey, with the ones already driven lit up. Only the roads in
+/// view are loaded, and more load as the map is panned or zoomed.
 class RoadMapScreen extends ConsumerStatefulWidget {
   const RoadMapScreen({super.key});
 
@@ -33,64 +43,93 @@ class RoadMapScreen extends ConsumerStatefulWidget {
 
 class _RoadMapScreenState extends ConsumerState<RoadMapScreen> {
   var _filter = RoadFilter.all;
+  var _zoom = _minSnapZoom;
+
+  static int _band(double z) => z < _minLoadZoom ? 0 : (z < _minSnapZoom ? 1 : 2);
 
   @override
   Widget build(BuildContext context) {
-    // The platform view reads this once, so wait for the answer before
-    // building the map. A failed check just means no position dot.
+    // The platform view reads these once, so wait for them before building the
+    // map. A failed location check just means no position dot.
     final location = ref.watch(roadMapLocationProvider);
-    final showLocation = location.value ?? false;
+    final start = ref.watch(roadMapStartProvider);
+    final area = ref.watch(roadMapLoadedAreaProvider);
+    final lines = ref.watch(drivenLinesProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('My Roads')),
-      body: location.isLoading
+      body: location.isLoading || start.isLoading
           ? const Center(child: CircularProgressIndicator())
-          : ref.watch(drivenLinesProvider).when(
-                data: (lines) => Stack(
-                  children: [
-                    _RoadMap(
-                      lines: lines,
-                      filter: _filter,
-                      showLocation: showLocation,
-                    ),
-                    Align(
-                      alignment: Alignment.topCenter,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SegmentedButton<RoadFilter>(
-                              showSelectedIcon: false,
-                              segments: [
-                                for (final f in RoadFilter.values)
-                                  ButtonSegment(value: f, label: Text(f.label)),
-                              ],
-                              selected: {_filter},
-                              onSelectionChanged: (s) =>
-                                  setState(() => _filter = s.first),
-                            ),
-                            if (!lines.any(_filter.includes))
-                              Card(
-                                margin: const EdgeInsets.only(top: 12),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Text(lines.isEmpty
-                                      ? 'Record a trip to light up your first road.'
-                                      : 'Nothing to show for this filter.'),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+          : Stack(
+              children: [
+                _RoadMap(
+                  // Kept across reloads, so panning never blanks the map.
+                  lines: lines.value ?? const [],
+                  filter: _filter,
+                  showLocation: location.value ?? false,
+                  start: start.value,
+                  loadedArea: area,
+                  onNeedArea: (a) =>
+                      ref.read(roadMapLoadedAreaProvider.notifier).state = a,
+                  onZoom: (z) {
+                    // Only the band matters (for hints), so zooming doesn't
+                    // rebuild the screen on every change.
+                    if (_band(z) != _band(_zoom)) setState(() => _zoom = z);
+                  },
                 ),
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('Could not load map: $e')),
-              ),
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SegmentedButton<RoadPeriod>(
+                          showSelectedIcon: false,
+                          segments: [
+                            for (final p in RoadPeriod.values)
+                              ButtonSegment(value: p, label: Text(p.label)),
+                          ],
+                          selected: {ref.watch(roadMapPeriodProvider)},
+                          onSelectionChanged: (s) => ref
+                              .read(roadMapPeriodProvider.notifier)
+                              .state = s.first,
+                        ),
+                        const SizedBox(height: 8),
+                        SegmentedButton<RoadFilter>(
+                          showSelectedIcon: false,
+                          segments: [
+                            for (final f in RoadFilter.values)
+                              ButtonSegment(value: f, label: Text(f.label)),
+                          ],
+                          selected: {_filter},
+                          onSelectionChanged: (s) =>
+                              setState(() => _filter = s.first),
+                        ),
+                        if (lines.hasError)
+                          _hint('Could not load roads: ${lines.error}')
+                        else if (_zoom < _minLoadZoom)
+                          _hint('Zoom in to load your roads.')
+                        else if (_zoom < _minSnapZoom &&
+                            _filter != RoadFilter.recorded &&
+                            lines.value?.any((l) => l.imported) == true)
+                          _hint('Zoom in further to see imported drives on the roads.')
+                        else if (lines.hasValue &&
+                            !lines.requireValue.any(_filter.includes))
+                          _hint('No driven roads here for this filter.'),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
+
+  Widget _hint(String text) => Card(
+        margin: const EdgeInsets.only(top: 12),
+        child: Padding(padding: const EdgeInsets.all(16), child: Text(text)),
+      );
 }
 
 class _RoadMap extends StatefulWidget {
@@ -98,11 +137,19 @@ class _RoadMap extends StatefulWidget {
     required this.lines,
     required this.filter,
     required this.showLocation,
+    required this.start,
+    required this.loadedArea,
+    required this.onNeedArea,
+    required this.onZoom,
   });
 
   final List<DrivenLine> lines;
   final RoadFilter filter;
   final bool showLocation;
+  final LatLng? start;
+  final LatLngBounds? loadedArea;
+  final ValueChanged<LatLngBounds> onNeedArea;
+  final ValueChanged<double> onZoom;
 
   @override
   State<_RoadMap> createState() => _RoadMapState();
@@ -111,33 +158,168 @@ class _RoadMap extends StatefulWidget {
 class _RoadMapState extends State<_RoadMap> {
   MapLibreMapController? _controller;
   var _styleLoaded = false;
+  var _generation = 0; // drops the result of a snap that a newer one replaced
 
-  List<DrivenLine> get _visible => widget.lines.where(widget.filter.includes).toList();
+  List<DrivenLine> get _visible =>
+      widget.lines.where(widget.filter.includes).toList();
+
+  /// Each track already laid onto the roads, by identity. A track is matched
+  /// once and kept, so panning and zooming never redraw what is on screen.
+  final _matched = <DrivenLine, List<DrivenLine>>{};
 
   @override
   void didUpdateWidget(_RoadMap old) {
     super.didUpdateWidget(old);
     if (_styleLoaded &&
         (old.filter != widget.filter || !identical(old.lines, widget.lines))) {
-      _showLines();
+      _onDataChanged();
     }
   }
 
+  /// What to draw: matched tracks as matched, recorded ones not matched yet as
+  /// recorded. Imported points are minutes apart, so unmatched they are
+  /// straight lines criss-crossing the city; they are only drawn once matched.
+  List<DrivenLine> _composed() => [
+        for (final line in _visible)
+          ...(_matched[line] ?? (line.imported ? const <DrivenLine>[] : [line])),
+      ];
+
+  Future<void> _draw() =>
+      _controller?.setGeoJsonSource('driven', _geoJson(_composed())) ??
+      Future.value();
+
+  /// New data (another area, filter or period): start over, then match what is
+  /// on screen.
+  Future<void> _onDataChanged() async {
+    _matched.clear();
+    final generation = ++_generation;
+    await _draw();
+    if (generation == _generation) await _matchNew();
+  }
+
+  /// Matches the tracks in view that haven't been, and redraws only if there
+  /// were any.
+  Future<void> _matchNew() async {
+    final controller = _controller;
+    if (controller == null || (controller.cameraPosition?.zoom ?? 0) < _minSnapZoom) {
+      return;
+    }
+    final generation = _generation;
+    // Read before the async gaps below. Physical pixels are at least the screen
+    // whichever unit the platform expects.
+    final size = MediaQuery.sizeOf(context) * MediaQuery.devicePixelRatioOf(context);
+
+    try {
+      final view = await controller.getVisibleRegion();
+      bool inView(LatLng p) =>
+          p.latitude >= view.southwest.latitude &&
+          p.latitude <= view.northeast.latitude &&
+          p.longitude >= view.southwest.longitude &&
+          p.longitude <= view.northeast.longitude;
+      final waiting = [
+        for (final line in _visible)
+          if (!_matched.containsKey(line) && line.points.any(inView)) line,
+      ];
+      if (waiting.isEmpty) return;
+      // A bounded batch per pass keeps each step short; the rest follow.
+      final todo = waiting.take(_batch).toList();
+      final clock = Stopwatch()..start();
+
+      // Only the roads on screen, not every road in every loaded tile.
+      final features = await controller.queryRenderedFeaturesInRect(
+        Offset.zero & size,
+        ['roads'],
+        null,
+      );
+      final tQuery = clock.elapsedMilliseconds;
+      if (features.isEmpty) return; // tiles not ready; try again next time
+
+      final snapped = await snapFeaturesInBackground(features, [
+        for (final line in todo)
+          [for (final p in line.points) (p.latitude, p.longitude)],
+      ]);
+      if (generation != _generation) return; // the data changed meanwhile
+
+      for (var i = 0; i < todo.length; i++) {
+        _matched[todo[i]] = _snappedOrRaw(todo[i], snapped[i]).toList();
+      }
+      final tSnap = clock.elapsedMilliseconds;
+      await _draw();
+      // TEMPORARY timing
+      debugPrint('PERF match tracks=${todo.length}/${waiting.length} '
+          'features=${features.length} query=${tQuery}ms '
+          'snap=${tSnap - tQuery}ms draw=${clock.elapsedMilliseconds - tSnap}ms');
+      if (waiting.length > todo.length && generation == _generation) {
+        _matchNew();
+      }
+    } catch (e) {
+      // Matching is an enhancement; the plain tracks stay on screen.
+      debugPrint('Road matching failed: $e');
+    }
+  }
+
+  Iterable<DrivenLine> _snappedOrRaw(DrivenLine line, List<List<Pt>> snapped) =>
+      snapped.isEmpty
+          ? (line.imported ? const <DrivenLine>[] : [line])
+          : [
+              for (final s in snapped)
+                DrivenLine(
+                  [for (final p in s) LatLng(p.$1, p.$2)],
+                  imported: line.imported,
+                ),
+            ];
+
   @override
   Widget build(BuildContext context) {
-    // With nothing driven yet, follow the user so there are roads to see.
-    final follow = widget.showLocation && widget.lines.isEmpty;
+    // Open on the user's city: their live position, else their latest trip.
+    final city = widget.showLocation || widget.start != null;
     return MapLibreMap(
       styleString: monochromeRoadStyle,
-      initialCameraPosition:
-          CameraPosition(target: const LatLng(20, 0), zoom: follow ? 15 : 1),
+      initialCameraPosition: CameraPosition(
+        target: widget.start ?? const LatLng(20, 0),
+        zoom: city ? _minSnapZoom : 1,
+      ),
       myLocationEnabled: widget.showLocation,
-      myLocationTrackingMode: follow
+      myLocationTrackingMode: widget.showLocation
           ? MyLocationTrackingMode.tracking
           : MyLocationTrackingMode.none,
       onMapCreated: (controller) => _controller = controller,
       onStyleLoadedCallback: _addLayers,
+      onCameraIdle: _onCameraIdle,
     );
+  }
+
+  /// Loads the roads around whatever is on screen, once it leaves the area
+  /// already loaded.
+  Future<void> _onCameraIdle() async {
+    final controller = _controller;
+    if (controller == null || !_styleLoaded) return;
+    final zoom = controller.cameraPosition?.zoom ?? 0;
+    widget.onZoom(zoom);
+    if (zoom < _minLoadZoom) return;
+
+    final view = await controller.getVisibleRegion();
+    final loaded = widget.loadedArea;
+    if (loaded != null &&
+        loaded.southwest.latitude <= view.southwest.latitude &&
+        loaded.southwest.longitude <= view.southwest.longitude &&
+        loaded.northeast.latitude >= view.northeast.latitude &&
+        loaded.northeast.longitude >= view.northeast.longitude) {
+      // The data is already here; only match tracks that just came into view.
+      _matchNew();
+      return;
+    }
+    // Otherwise the new data arrives through didUpdateWidget and renders then.
+    final latMargin =
+        (view.northeast.latitude - view.southwest.latitude) / 2;
+    final lngMargin =
+        (view.northeast.longitude - view.southwest.longitude) / 2;
+    widget.onNeedArea(LatLngBounds(
+      southwest: LatLng(view.southwest.latitude - latMargin,
+          view.southwest.longitude - lngMargin),
+      northeast: LatLng(view.northeast.latitude + latMargin,
+          view.northeast.longitude + lngMargin),
+    ));
   }
 
   Map<String, dynamic> _geoJson(List<DrivenLine> lines) => {
@@ -157,12 +339,12 @@ class _RoadMapState extends State<_RoadMap> {
         ],
       };
 
-  /// Added even when empty, so a later filter change only swaps the data.
+  /// Added even when empty, so later loads only swap the data.
   Future<void> _addLayers() async {
     final controller = _controller;
     if (controller == null) return;
 
-    await controller.addGeoJsonSource('driven', _geoJson(_visible));
+    await controller.addGeoJsonSource('driven', _geoJson(_composed()));
     // A soft halo under a thin core. Both are translucent, so roads driven
     // more often build up brighter; imported lines are fainter.
     await controller.addLineLayer(
@@ -189,23 +371,7 @@ class _RoadMapState extends State<_RoadMap> {
       ),
     );
     _styleLoaded = true;
-    await _frame(_visible);
-  }
-
-  Future<void> _showLines() async {
-    final lines = _visible;
-    await _controller?.setGeoJsonSource('driven', _geoJson(lines));
-    await _frame(lines);
-  }
-
-  Future<void> _frame(List<DrivenLine> lines) async {
-    if (lines.isEmpty) return;
-    await _controller?.animateCamera(CameraUpdate.newLatLngBounds(
-      boundsFor([for (final line in lines) ...line.points]),
-      left: 32,
-      top: 32,
-      right: 32,
-      bottom: 32,
-    ));
+    // The camera may already have settled before the style finished loading.
+    await _onCameraIdle();
   }
 }

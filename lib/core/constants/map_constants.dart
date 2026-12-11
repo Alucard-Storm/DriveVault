@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// OpenFreeMap's Liberty style — free, unlimited, no API key/signup
 /// required. Used for both the trip-detail route map and the privacy-zone
 /// picker map.
@@ -6,9 +8,18 @@ const openFreeMapLibertyStyle = 'https://tiles.openfreemap.org/styles/liberty';
 /// Colour of roads the user has driven on the road map.
 const drivenRoadColor = '#FFFFFF';
 
+/// Which road classes count as roads, for drawing and for snapping to them.
+const roadClassFilter = [
+  'match',
+  ['get', 'class'],
+  ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service', 'track'],
+  true,
+  false,
+];
+
 /// Black background and grey roads, nothing else. The source's TileJSON URL
 /// stays valid across tile rebuilds and carries the OSM attribution.
-const monochromeRoadStyle = '''
+final monochromeRoadStyle = '''
 {
   "version": 8,
   "sources": {
@@ -21,9 +32,7 @@ const monochromeRoadStyle = '''
       "type": "line",
       "source": "openmaptiles",
       "source-layer": "transportation",
-      "filter": ["match", ["get", "class"],
-        ["motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service", "track"],
-        true, false],
+      "filter": ${jsonEncode(roadClassFilter)},
       "layout": {"line-cap": "round", "line-join": "round"},
       "paint": {
         "line-color": "#3A3A3A",

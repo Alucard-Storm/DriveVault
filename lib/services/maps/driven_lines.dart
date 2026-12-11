@@ -25,7 +25,9 @@ class DrivenLine {
 
 /// The lines to light up on the road map, privacy zones already removed.
 ///
-/// [points] must be ordered by time within each trip.
+/// [points] must be ordered by time within each trip. They may be only the part
+/// of each trip inside the visible map, so a zone is cut out of every trip
+/// rather than trimmed from its ends: the trip's real start may not be here.
 ///
 /// shortcut: every point is loaded and processed on the UI thread; move this to
 /// an isolate and simplify harder once years of trips make the map slow to open.
@@ -52,7 +54,9 @@ List<DrivenLine> drivenLines(
     }
 
     TripPoint? kept;
-    for (final point in redactedTripPoints(byTrip[trip.id] ?? [], zones)) {
+    for (final point in (byTrip[trip.id] ?? []).where(
+      (p) => zoneContaining(p.latitude, p.longitude, zones) == null,
+    )) {
       if (kept != null) {
         final gapM = haversineDistanceMeters(
           lat1: kept.latitude,
