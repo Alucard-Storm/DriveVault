@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Start trip</string>
+    <string name="widget_description">Open DriveVault and start recording a trip</string>
+    <string name="tile_label">Start trip</string>
+</resources>
