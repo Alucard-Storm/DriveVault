@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -9,6 +10,7 @@ import '../../../shared/providers/database_provider.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/stat_tile.dart';
 import '../../settings/presentation/settings_screen.dart';
+import '../application/fuel_providers.dart';
 import '../application/odometer_providers.dart';
 import '../application/vehicle_providers.dart';
 import 'add_vehicle_screen.dart';
@@ -157,6 +159,7 @@ class VehicleScreen extends ConsumerWidget {
                 error: (e, _) => Text('Could not load vehicle: $e'),
               ),
               const SizedBox(height: 16),
+              const _RunningCostCard(),
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.local_gas_station_outlined,
@@ -230,5 +233,53 @@ class VehicleScreen extends ConsumerWidget {
             odometerM: odometerKm * 1000,
           ),
         );
+  }
+}
+
+/// Cost per km from the fuel log and service records; hidden until the fuel
+/// log covers a stretch of road.
+class _RunningCostCard extends ConsumerWidget {
+  const _RunningCostCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cost = ref.watch(runningCostProvider).value;
+    if (cost == null) return const SizedBox.shrink();
+
+    String perKm(double? v) => v == null ? '—' : '₹${v.toStringAsFixed(2)}';
+    final fmt = DateFormat.yMMMd();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionHeader('Running cost'),
+              Row(
+                children: [
+                  Expanded(
+                      child: StatTile(label: 'Per km', value: perKm(cost.perKm))),
+                  Expanded(
+                      child: StatTile(label: 'Fuel', value: perKm(cost.fuelPerKm))),
+                  Expanded(
+                      child: StatTile(
+                          label: 'Service', value: perKm(cost.servicePerKm))),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${formatDistanceKm(cost.spanDistanceM)} between '
+                '${fmt.format(cost.from)} and ${fmt.format(cost.to)}, '
+                'from your fuel log',
+                style: const TextStyle(
+                    fontSize: 12, color: AppColors.onSurfaceMuted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
