@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drivevault/core/constants/map_constants.dart';
 import 'package:drivevault/services/database/app_database.dart';
+import 'package:drivevault/features/map/presentation/road_map_screen.dart';
 import 'package:drivevault/services/maps/driven_lines.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -37,7 +38,7 @@ List<List<double>> _lats(
   List<PrivacyZone> zones = const [],
 ]) => [
   for (final line in drivenLines(trips, points, zones))
-    [for (final p in line) p.latitude],
+    [for (final p in line.points) p.latitude],
 ];
 
 void main() {
@@ -62,17 +63,24 @@ void main() {
     );
   });
 
-  test('leaves out imported and unfinished trips', () {
+  test('leaves out unfinished trips', () {
     expect(
-      _lats(
-        [_trip('google-1'), _trip('open', finished: false)],
-        [
-          ..._points('google-1', [10.0, 10.001]),
-          ..._points('open', [10.0, 10.001]),
-        ],
-      ),
+      _lats([_trip('open', finished: false)], _points('open', [10.0, 10.001])),
       isEmpty,
     );
+  });
+
+  test('keeps sparse imported points joined and marks them imported', () {
+    // 0.05° is about 5.5 km, far past the GPS dropout limit.
+    final lines = drivenLines(
+      [_trip('google-1'), _trip('gps')],
+      [
+        ..._points('google-1', [10.0, 10.05, 10.1]),
+        ..._points('gps', [10.0, 10.05]),
+      ],
+      [],
+    );
+    expect([for (final l in lines) (l.points.length, l.imported)], [(3, true)]);
   });
 
   test('never draws the part of a trip inside a privacy zone', () {
@@ -87,5 +95,21 @@ void main() {
     expect(_lats([_trip('a')], _points('a', [10.0, 10.001, 10.002]), [home]), [
       [10.001, 10.002],
     ]);
+  });
+
+  test('filters pick recorded, imported or both', () {
+    final lines = drivenLines(
+      [_trip('google-1'), _trip('gps')],
+      [
+        ..._points('google-1', [10.0, 10.05]),
+        ..._points('gps', [10.0, 10.001]),
+      ],
+      [],
+    );
+    int count(RoadFilter f) => lines.where(f.includes).length;
+    expect(
+      (count(RoadFilter.all), count(RoadFilter.recorded), count(RoadFilter.imported)),
+      (2, 1, 1),
+    );
   });
 }

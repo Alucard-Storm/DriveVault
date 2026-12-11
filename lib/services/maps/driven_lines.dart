@@ -11,14 +11,25 @@ const _minSpacingM = 15.0;
 /// A longer jump is a GPS dropout; joining it would paint across city blocks.
 const _maxGapM = 500.0;
 
+/// Timeline points are minutes apart, so a long gap is normal there.
+const _maxImportedGapM = 20000.0;
+
+/// One line to draw. Imported lines are straight between sparse points, so
+/// they only roughly follow the road and are drawn fainter.
+class DrivenLine {
+  const DrivenLine(this.points, {required this.imported});
+
+  final List<LatLng> points;
+  final bool imported;
+}
+
 /// The lines to light up on the road map, privacy zones already removed.
 ///
-/// [points] must be ordered by time within each trip. Imported trips are left
-/// out: their points are too sparse to follow roads.
+/// [points] must be ordered by time within each trip.
 ///
 /// shortcut: every point is loaded and processed on the UI thread; move this to
 /// an isolate and simplify harder once years of trips make the map slow to open.
-List<List<LatLng>> drivenLines(
+List<DrivenLine> drivenLines(
   List<Trip> trips,
   List<TripPoint> points,
   List<PrivacyZone> zones,
@@ -28,13 +39,15 @@ List<List<LatLng>> drivenLines(
     byTrip.putIfAbsent(point.tripId, () => []).add(point);
   }
 
-  final lines = <List<LatLng>>[];
+  final lines = <DrivenLine>[];
   for (final trip in trips) {
-    if (trip.endedAt == null || isImportedTrip(trip)) continue;
+    if (trip.endedAt == null) continue;
+    final imported = isImportedTrip(trip);
+    final maxGapM = imported ? _maxImportedGapM : _maxGapM;
 
     var line = <LatLng>[];
     void finishLine() {
-      if (line.length > 1) lines.add(line);
+      if (line.length > 1) lines.add(DrivenLine(line, imported: imported));
       line = [];
     }
 
@@ -48,7 +61,7 @@ List<List<LatLng>> drivenLines(
           lng2: point.longitude,
         );
         if (gapM < _minSpacingM) continue;
-        if (gapM > _maxGapM) finishLine();
+        if (gapM > maxGapM) finishLine();
       }
       line.add(LatLng(point.latitude, point.longitude));
       kept = point;
